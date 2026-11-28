@@ -1,21 +1,26 @@
 # Solo compila y prueba. Sin secretos, sin despliegues ni publicaciones.
-name: paridad-local
+name: apps
 on:
   push:
-    paths: ['apps/paridad-local/**', '.github/workflows/paridad-local.yml']
+    paths: ['apps/**', '.github/workflows/apps.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: paridad-local-${{ github.ref }}
+  group: apps-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   pruebas:
+    name: ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [paridad-local, remesa-clara]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: apps/paridad-local
+        working-directory: apps/${{ matrix.app }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:

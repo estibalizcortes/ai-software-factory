@@ -37,7 +37,7 @@ npm test                                   # unitarias, sin dependencias
 npm install --no-save playwright@1.63.0 && npx playwright install chromium
 npm run e2e                                # recorrido en navegador
 ```
-CI: [paridad-local.yml](../../.github/workflows/paridad-local.yml).
+CI: [apps.yml](../../.github/workflows/apps.yml).
 
 ## Licencia
 Todos los derechos reservados. Ver [LICENSE](../../LICENSE). Sin dependencias de terceros en la aplicación; Playwright (Apache-2.0) se usa solo para probar.

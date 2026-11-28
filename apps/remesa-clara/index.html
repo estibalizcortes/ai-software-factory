@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remesa Clara · Revisión de remesas SEPA</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top no-print">
+    <p class="brand">Remesa Clara</p>
+    <p class="privacy">Tu fichero no sale de este equipo: sin envíos ni almacenamiento.</p>
+  </header>
+
+  <main id="contenido">
+    <section class="intro no-print" aria-labelledby="t-carga">
+      <h1 id="t-carga">Revisa tu remesa SEPA antes de enviarla</h1>
+      <p>Abre un fichero XML de transferencias (pain.001) o de adeudos (pain.008). Se revisa en tu navegador, en solo lectura: el fichero no se modifica.</p>
+      <div class="actions">
+        <label class="file">Fichero XML SEPA (máximo 20 MB)
+          <input type="file" id="fichero" accept=".xml,text/xml,application/xml">
+        </label>
+        <button type="button" id="ejemplo">Probar con ejemplo ficticio</button>
+      </div>
+      <details>
+        <summary>Qué se revisa y qué no</summary>
+        <ul>
+          <li>Versiones admitidas: pain.001.001.03 y .09; pain.008.001.02 y .08.</li>
+          <li>Errores: IBAN, BIC, número de operaciones y sumas de control, importes, referencias repetidas, campos obligatorios e identificador de acreedor español.</li>
+          <li>Avisos: caracteres y longitudes, fechas pasadas, direcciones no estructuradas.</li>
+          <li>No valida contra el esquema XSD ni garantiza que tu banco acepte el fichero.</li>
+        </ul>
+      </details>
+      <p id="estado" role="status"></p>
+      <div id="errores" role="alert"></div>
+    </section>
+
+    <div id="resultados" hidden>
+      <section class="card" aria-labelledby="t-resumen">
+        <h2 id="t-resumen">Resumen de la revisión</h2>
+        <p id="veredicto" class="verdict"></p>
+        <dl id="resumen" class="stats"></dl>
+        <p class="hint">Herramienta de apoyo: no valida contra el esquema XSD ni garantiza que el banco acepte el fichero.</p>
+        <div class="actions no-print">
+          <button type="button" id="imprimir">Imprimir informe</button>
+          <button type="button" id="csv-operaciones" class="secondary">Exportar operaciones (CSV)</button>
+          <button type="button" id="csv-hallazgos" class="secondary">Exportar hallazgos (CSV)</button>
+          <button type="button" id="borrar" class="secondary">Borrar datos</button>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="t-hallazgos">
+        <h2 id="t-hallazgos">Hallazgos</h2>
+        <div id="hallazgos"></div>
+      </section>
+      <section class="card" aria-labelledby="t-operaciones">
+        <h2 id="t-operaciones">Operaciones</h2>
+        <div id="operaciones"></div>
+      </section>
+    </div>
+    <noscript><p>Esta herramienta necesita JavaScript.</p></noscript>
+  </main>
+
+  <script src="src/xml.js"></script>
+  <script src="src/sepa.js"></script>
+  <script src="src/export.js"></script>
+  <script src="src/sample.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

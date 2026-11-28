@@ -1,0 +1,405 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { decodeXml, parseXml, XmlError } = require('../src/xml.js');
+const sepa = require('../src/sepa.js');
+const { csvCell, operationsToCsv, findingsToCsv } = require('../src/export.js');
+const { sampleXml } = require('../src/sample.js');
+const { IBAN, TODAY, transfer, debit, message, bulk } = require('./fixtures.js');
+
+const { analyze, checkIban, isBic, checkCreditorId, parseDecimal, formatAmount, isoDate, isoDateTime, verdict, Rejected } = sepa;
+const run = (xml) => analyze(parseXml(xml), TODAY);
+const lines = (result, level) => result.findings.filter((f) => f.level === level)
+  .map((f) => `${f.lote ?? '-'}.${f.op ?? '-'} ${f.field}: ${f.message}`);
+const errors = (o) => lines(run(message(o)), 'error');
+const warnings = (o) => lines(run(message(o)), 'aviso');
+const one = (list, pattern) => {
+  assert.equal(list.length, 1, `se esperaba un hallazgo ${pattern}: ${JSON.stringify(list)}`);
+  assert.match(list[0], pattern);
+};
+const bytes = (text, encoding = 'utf8') => new Uint8Array(Buffer.from(text, encoding));
+const rejectsXml = (xml, pattern, line) => assert.throws(() => parseXml(xml), (e) => {
+  assert.ok(e instanceof XmlError, String(e));
+  assert.match(e.message, pattern);
+  if (line) assert.equal(e.line, line, e.message);
+  return true;
+}, xml.slice(0, 80));
+
+// --- Lector XML ---
+
+test('XML: elementos, atributos, espacios de nombres, texto, comentarios, CDATA y entidades', () => {
+  const root = parseXml('﻿<?xml version="1.0"?>\r\n<!-- c --><?pi x?>\r\n<p:a xmlns:p="urn:p" xmlns="urn:d" k = \'1 &amp; 2\' p:z="3">' +
+    '<b>x &lt;&gt;&quot;&apos; &#241;&#x20AC;&#x1F600;<!-- dentro --><![CDATA[<c>&amp;]]>y</b><p:c xmlns:p="urn:otro"/><vacio /></p:a >\n<!-- fin -->\n');
+  assert.equal(root.name, 'a');
+  assert.equal(root.uri, 'urn:p');
+  assert.equal(root.attrs.k, '1 & 2');
+  assert.deepEqual(root.children.map((c) => [c.name, c.uri]), [['b', 'urn:d'], ['c', 'urn:otro'], ['vacio', 'urn:d']]);
+  assert.equal(root.children[0].text, 'x <>"\' ñ€😀<c>&amp;y');
+});
+
+test('XML: rechaza DOCTYPE y entidades externas', () => {
+  rejectsXml('<?xml version="1.0"?>\n<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]>\n<a>&x;</a>', /DOCTYPE/, 2);
+  rejectsXml('<!DOCTYPE lolz [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]><lolz>&b;</lolz>', /DOCTYPE/);
+  rejectsXml('<a><!ELEMENT a ANY></a>', /DOCTYPE|DTD/);
+  rejectsXml('<a>&externa;</a>', /Entidad no admitida/);
+});
+
+test('XML: mal formado, con número de línea', () => {
+  const cases = [
+    ['<a>\n<b>\n</a>', /Se cierra <\/a> pero está abierto <b>/, 3],
+    ['<a>\n<b></b>', /sin cerrar/, 2],
+    ['<a/>\n<b/>', /más de un elemento raíz/, 2],
+    ['<a/>\nsobra', /fuera del elemento raíz/],
+    ['</a>', /sin apertura/],
+    ['<a x="1" x="2"/>', /repetido/],
+    ['<a x=1/>', /comillas/],
+    ['<a x="1"y="2"/>', /mal formada/],
+    ['<a x/>', /no tiene valor/],
+    ['<a x="<"/>', /«<»/],
+    ['<a x="1/>', /sin cerrar/],
+    ['<a\n', /sin cerrar/],
+    ['<a>1 & 2</a>', /«&»/],
+    ['<a>&#0;</a>', /Entidad no admitida/],
+    ['<a>&#xD800;</a>', /Entidad no admitida/],
+    ['<a>&#99999999999;</a>', /Entidad no admitida/],
+    ['<a>\u0001</a>', /Carácter no permitido/],
+    ['<a>\n\n]]></a>', /]]>/, 3],
+    ['<a><!-- sin fin</a>', /Comentario sin cerrar/],
+    ['<a><!-- a -- b --></a>', /--/],
+    ['<a><![CDATA[x</a>', /CDATA sin cerrar/],
+    ['<![CDATA[x]]><a/>', /CDATA fuera/],
+    ['<a><?pi </a>', /proceso sin cerrar/],
+    [' <?xml version="1.0"?><a/>', /solo puede ir al principio/],
+    ['<1a/>', /no válido/],
+    ['<a:b:c/>', /no válido/],
+    ['<a>< b/></a>', /no válido/],
+    ['<p:a/>', /sin declarar/],
+    ['<a p:x="1"/>', /sin declarar/],
+    ['<a><p:b xmlns:p="urn:p"/><p:c/></a>', /sin declarar/],
+    ['', /ningún elemento/],
+  ];
+  for (const [xml, pattern, line] of cases) rejectsXml(xml, pattern, line);
+});
+
+test('XML: profundidad, tamaño, número de elementos y de atributos', () => {
+  const deep = (n) => '<a>'.repeat(n) + '</a>'.repeat(n);
+  assert.equal(parseXml(deep(64)).name, 'a');
+  rejectsXml(deep(65), /Anidamiento excesivo/);
+  rejectsXml('<a>'.repeat(1000000), /Anidamiento excesivo/);
+  rejectsXml(`<a>${' '.repeat(20 * 1024 * 1024)}</a>`, /20 MB/);
+  assert.throws(() => decodeXml(new Uint8Array(20 * 1024 * 1024 + 1)), /20 MB/);
+  rejectsXml(`<a>${'<b/>'.repeat(1500000)}</a>`, /demasiados elementos/);
+  rejectsXml(`<a ${Array.from({ length: 101 }, (_, i) => `x${i}="1"`).join(' ')}/>`, /Demasiados atributos/);
+});
+
+test('codificaciones: UTF-8 con y sin BOM e ISO-8859-1 declarada', () => {
+  const xml = '<a>Peña</a>';
+  assert.equal(parseXml(decodeXml(bytes(xml))).text, 'Peña');
+  assert.equal(parseXml(decodeXml(bytes(`﻿<?xml version="1.0" encoding="utf-8"?>${xml}`))).text, 'Peña');
+  const latin = `<?xml version="1.0" encoding="ISO-8859-1"?>${xml}`;
+  assert.equal(parseXml(decodeXml(bytes(latin, 'latin1'))).text, 'Peña');
+  // El byte 0x80 en ISO-8859-1 es U+0080, no el euro de Windows-1252.
+  assert.equal(decodeXml(new Uint8Array([...bytes(latin.replace('Peña', ''), 'latin1'), 0x80])).at(-1), '\u0080');
+  assert.throws(() => decodeXml(bytes('<a>\nPeña</a>', 'latin1')), (e) => e.line === 2 && /UTF-8/.test(e.message));
+  assert.throws(() => decodeXml(bytes('<?xml version="1.0" encoding="windows-1252"?><a/>')), /no admitida/);
+  assert.throws(() => decodeXml(bytes(`﻿${latin}`)), /declara otra/);
+  assert.throws(() => decodeXml(new Uint8Array([0xff, 0xfe, 0x3c, 0])), /UTF-16/);
+});
+
+test('entradas maliciosas terminan pronto', () => {
+  const MB = 1024 * 1024;
+  const inputs = [
+    `<a ${' '.repeat(5 * MB)}`, `<a x="${'"'.repeat(5 * MB)}`, `<a>${'&'.repeat(5 * MB)}</a>`,
+    `<a>${'&amp;'.repeat(MB)}</a>`, `<a>${'<!---->x'.repeat(MB)}</a>`, `<${'a'.repeat(5 * MB)}`,
+    `<a:${':'.repeat(MB)}/>`, `<a>${']'.repeat(5 * MB)}</a>`, `<?xml ${'?'.repeat(5 * MB)}`,
+  ];
+  for (const input of inputs) {
+    const start = performance.now();
+    try { parseXml(input); } catch (e) { assert.ok(e instanceof XmlError, String(e)); }
+    assert.ok(performance.now() - start < 3000, input.slice(0, 20));
+  }
+  // Campos enormes dentro de un mensaje válido.
+  const start = performance.now();
+  const r = run(message({
+    name: ' \t'.repeat(MB) + 'ñ', created: 'T'.repeat(MB), nb: '9'.repeat(MB), sum: `${' '.repeat(MB)}x`,
+    txs: [transfer({ amount: '9'.repeat(MB), iban: `ES${'1'.repeat(MB)}` })],
+  }));
+  findingsToCsv(r);
+  operationsToCsv(r);
+  assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+  assert.ok(r.counts.error >= 4);
+});
+
+// --- Validaciones elementales, calculadas a mano ---
+
+test('IBAN: mod 97 y longitud por país', () => {
+  // BBAN 99990000000000000001 + «ES00» (E = 14, S = 28) → 99990000000000000001142800.
+  // 9999·10^22 + 1·10^6 + 142800; mod 97: 9999≡8, 10^22≡25 → 200≡6; 10^6≡27; 142800≡16; 6+27+16 = 49.
+  // Dígitos de control: 98 − 49 = 49.
+  assert.equal(checkIban(IBAN[0]), null);
+  for (const iban of IBAN.slice(1)) assert.equal(checkIban(iban), null, iban);
+  assert.match(checkIban('ES5099990000000000000001').message, /mod 97/);
+  assert.match(checkIban('ES9299990000000000000030').message, /mod 97/);
+  assert.match(checkIban('ES499999000000000000001').message, /longitud 23; en ES son 24/);
+  assert.match(checkIban('ES49 9999 0000 0000 0000 0001').message, /formato/);
+  assert.match(checkIban('es4999990000000000000001').message, /formato/);
+  assert.match(checkIban('').message, /formato/);
+  // Cuenta …0002: el término de 10^6 pasa de 27 a 54; 6+54+16 = 76; control 98 − 76 = 22 (IBAN[1]).
+  assert.equal(checkIban('XX0012345678901').level, 'error');
+  // País fuera de la tabla: «XX» = 3333; 12345678901·10^6 + 333300 → control calculado 98 − resto.
+  const body = '12345678901';
+  const check = String(98n - (BigInt(`${body}333300`) % 97n)).padStart(2, '0');
+  assert.equal(checkIban(`XX${check}${body}`).level, 'aviso');
+});
+
+test('BIC', () => {
+  for (const ok of ['ZZZZESZZ', 'ZZZZESZZXXX', 'A1B2ES2XXXX']) assert.ok(isBic(ok), ok);
+  for (const bad of ['', 'ZZZZESZ', 'ZZZZESZZXX', 'zzzzeszz', 'ZZZZ12ZZ', 'ZZZZ ESZZ', 'ZZZZESZZXXXX']) assert.ok(!isBic(bad), bad);
+});
+
+test('identificador de acreedor AT-02', () => {
+  // NIF ficticio B00000000 + «ES00» (B = 11) → 1100000000142800 = 11·10^14 + 142800.
+  // 10^14 ≡ 53; 11·53 = 583 ≡ 1; 142800 ≡ 16; total 17; control 98 − 17 = 81. El sufijo «000» no cuenta.
+  assert.equal(checkCreditorId('ES81000B00000000'), null);
+  assert.equal(checkCreditorId('ES81999B00000000'), null);
+  assert.equal(checkCreditorId('ES82000B00000000').level, 'error');
+  assert.equal(checkCreditorId('ES81000B00000001').level, 'error');
+  assert.equal(checkCreditorId('ES81000').level, 'error');
+  assert.match(checkCreditorId('ES81000B-00000000').message, /longitud 17/);
+  assert.match(checkCreditorId('DE98ZZZ09999999999').message, /no es español/);
+});
+
+test('importes exactos con BigInt', () => {
+  const v = (t) => parseDecimal(t).value;
+  assert.equal(v('0.1') + v('0.2'), v('0.30'));
+  assert.equal(formatAmount(v('9007199254740993.01') + v('0.01')), '9.007.199.254.740.993,02');
+  assert.equal(formatAmount(v('1234567.8')), '1.234.567,80');
+  assert.equal(formatAmount(v('-0.005')), '-0,005');
+  assert.equal(formatAmount(v('100')), '100,00');
+  assert.equal(formatAmount(v(' +.5 '), false), '0,50');
+  for (const bad of ['', '.', '1,50', '1.234,5', '1e3', 'abc', '--1', '1 000', '1'.repeat(41), `1.${'0'.repeat(18)}`]) {
+    assert.equal(parseDecimal(bad), null, bad);
+  }
+});
+
+test('fechas', () => {
+  assert.equal(isoDate('2028-02-29'), '2028-02-29');
+  assert.equal(isoDate('2026-12-01+01:00'), '2026-12-01');
+  assert.equal(isoDateTime('2026-12-01T23:59:59.5Z'), '2026-12-01');
+  for (const bad of ['2026-02-29', '2026-13-01', '01/12/2026', '2026-1-1', '']) assert.equal(isoDate(bad), null, bad);
+  for (const bad of ['2026-12-01', '2026-12-01T25:00:00', '2026-12-01T10:00', 'T10:00:00', '2026-12-01T10:00:00T']) assert.equal(isoDateTime(bad), null, bad);
+});
+
+// --- Mensajes completos ---
+
+test('las cuatro versiones sin hallazgos', () => {
+  for (const version of ['pain.001.001.03', 'pain.001.001.09', 'pain.008.001.02', 'pain.008.001.08']) {
+    const r = run(message({ version }));
+    assert.deepEqual(r.findings, [], version);
+    assert.equal(r.version, version);
+    assert.equal(r.operations.length, 1);
+    assert.equal(formatAmount(r.total), '10,00');
+    assert.deepEqual(r.parties, ['Ordenante Ficticio']);
+    assert.match(verdict(r.counts), /Sin errores ni avisos en las comprobaciones/);
+  }
+  assert.equal(run(message({ version: 'pain.008.001.08' })).partyTitle, 'Acreedor');
+});
+
+test('prefijo de espacio de nombres en todo el documento', () => {
+  const xml = message().replace(/<(\/?)([A-Za-z])/g, '<$1s:$2').replace('xmlns=', 'xmlns:s=');
+  assert.deepEqual(run(xml).findings, []);
+});
+
+test('rechaza lo que no es una versión admitida', () => {
+  const doc = (ns, body = '<CstmrCdtTrfInitn/>', name = 'Document') => `<${name} xmlns="${ns}">${body}</${name}>`;
+  const ns = 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.03';
+  for (const xml of [
+    doc('urn:iso:std:iso:20022:tech:xsd:pain.001.001.02'), doc('urn:iso:std:iso:20022:tech:xsd:pain.002.001.03'),
+    doc('urn:iso:std:iso:20022:tech:xsd:pain.008.001.09'), doc('urn:iso:std:iso:20022:tech:xsd:pain.001.003.03'),
+    doc(`${ns}x`), '<Document><CstmrCdtTrfInitn/></Document>', doc(ns, '', 'Otro'), '<html><body/></html>',
+    doc(ns, '<CstmrDrctDbtInitn/>'), doc(ns, ''), doc(ns, '<CstmrCdtTrfInitn/><CstmrCdtTrfInitn/>'),
+  ]) assert.throws(() => run(xml), Rejected, xml);
+});
+
+test('NbOfTxs y CtrlSum de cabecera y de lote', () => {
+  const txs = [transfer({ e2e: 'A', amount: '0.10' }), transfer({ e2e: 'B', amount: '0.20' })];
+  assert.deepEqual(run(message({ nb: '2', sum: '0.30', txs })).findings, []);
+  assert.deepEqual(run(message({ nb: '2', sum: '0.3000', txs })).findings, []);
+  one(errors({ nb: '3', batchNb: '2', sum: '0.30', txs }), /^-\.- NbOfTxs: .*«3» y hay 2/);
+  one(errors({ nb: '2', batchNb: '1', sum: '0.30', txs }), /^1\.- NbOfTxs: .*«1» y hay 2/);
+  one(errors({ nb: '2', sum: '0.31', batchSum: '0.30', txs }), /^-\.- CtrlSum: .*0,31 y los importes suman 0,30/);
+  one(errors({ nb: '2', sum: '0.30', batchSum: '0.29', txs }), /^1\.- CtrlSum/);
+  one(errors({ nb: '2', sum: '0.30000000000000004', batchSum: '0.30', txs }), /CtrlSum/);
+  one(errors({ nb: 'dos', batchNb: '2', sum: '0.30', txs }), /NbOfTxs/);
+  one(errors({ sum: '10,00', batchSum: '10.00' }), /no es un número/);
+  one(errors({ nb: null, batchNb: '1' }), /^-\.- NbOfTxs: Falta/);
+  const optional = run(message({ sum: null, batchSum: null, batchNb: null }));
+  assert.deepEqual(optional.counts, { error: 0, aviso: 3 });
+  assert.match(verdict(optional.counts), /Sin errores en lo comprobado, pero hay 3 avisos/);
+});
+
+test('importes: positivos, dos decimales y EUR', () => {
+  const amount = (value, sum = value, extra = {}) => errors({ sum, txs: [transfer({ amount: value, ...extra })] });
+  one(amount('0.00'), /no es positivo/);
+  one(amount('-5.00'), /no es positivo/);
+  one(amount('1.001'), /más de 2 decimales/);
+  one(amount('10.00', '10.00', { ccy: 'USD' }), /Moneda «USD»/);
+  one(amount('10.00', '10.00', { ccy: null }), /sin indicar/);
+  assert.equal(run(message({ txs: [transfer({ ccy: 'USD' })] })).total, null);
+  const unreadable = run(message({ txs: [transfer({ amount: '10,00' })] }));
+  assert.equal(unreadable.total, null);
+  assert.deepEqual(lines(unreadable, 'error').map((l) => l.split(':')[0]),
+    ['1.1 Amt/InstdAmt', '1.- CtrlSum', '-.- CtrlSum']);
+  assert.match(amount(null)[0], /Falta el importe/);
+});
+
+test('EndToEndId ausente o repetido', () => {
+  one(errors({ txs: [transfer({ e2e: null })] }), /^1\.1 PmtId\/EndToEndId: Falta/);
+  one(errors({ txs: [transfer({ e2e: ' ' })] }), /Falta/);
+  const two = (e2e) => run(message({ nb: '2', sum: '20.00', txs: [transfer({ e2e }), transfer({ e2e })] }));
+  one(lines(two('X'), 'error'), /^1\.2 .*repetido .*lote 1, operación 1/);
+  assert.deepEqual(two('NOTPROVIDED').counts, { error: 0, aviso: 1 });
+  // También entre lotes.
+  const xml = message({ nb: '2', sum: '20.00', batchNb: '1', batchSum: '10.00' });
+  const batch = xml.slice(xml.indexOf('<PmtInf>'), xml.indexOf('</PmtInf>') + 9);
+  const r = run(xml.replace(batch, batch + batch));
+  one(lines(r, 'error'), /^2\.1 .*repetido/);
+  assert.match(r.findings[0].where, /Lote 2, operación 1 \(EndToEndId: R-1\)/);
+});
+
+test('campos obligatorios en transferencias', () => {
+  one(errors({ msgId: null }), /MsgId: Falta/);
+  one(errors({ created: null }), /CreDtTm: Falta/);
+  one(errors({ created: 'ayer' }), /CreDtTm: .*no es una fecha/);
+  one(errors({ name: null }), /Dbtr\/Nm: Falta el nombre del ordenante/);
+  one(errors({ iban: null }), /DbtrAcct\/Id\/IBAN: Falta/);
+  one(errors({ txs: [transfer({ name: null })] }), /^1\.1 Cdtr\/Nm: Falta/);
+  one(errors({ txs: [transfer({ iban: null })] }), /^1\.1 CdtrAcct\/Id\/IBAN: Falta/);
+  one(errors({ txs: [transfer({ iban: 'ES5099990000000000000001' })] }), /^1\.1 CdtrAcct\/Id\/IBAN: .*mod 97/);
+});
+
+test('campos obligatorios e identificador de acreedor en adeudos', () => {
+  const version = 'pain.008.001.02';
+  const dd = (o) => errors({ version, ...o });
+  one(dd({ name: null }), /Cdtr\/Nm: Falta el nombre del acreedor/);
+  one(dd({ iban: null }), /CdtrAcct/);
+  one(dd({ txs: [debit({ name: null })] }), /Dbtr\/Nm: Falta el nombre del deudor/);
+  one(dd({ txs: [debit({ iban: null })] }), /DbtrAcct/);
+  one(dd({ txs: [debit({ mandate: null })] }), /MndtId: Falta/);
+  one(dd({ txs: [debit({ signed: null })] }), /DtOfSgntr: Falta/);
+  one(dd({ txs: [debit({ signed: '2025-02-30' })] }), /no válida/);
+  one(dd({ creditor: null }), /^1\.- CdtrSchmeId: Falta/);
+  one(dd({ creditor: 'ES82000B00000000' }), /^1\.- CdtrSchmeId: .*dígito de control/);
+  // El identificador puede venir en cada operación.
+  assert.deepEqual(dd({ creditor: null, txs: [debit({ creditor: 'ES81000B00000000' })] }), []);
+  one(dd({ creditor: null, txs: [debit({ creditor: 'ES82000B00000000' })] }), /^1\.1 .*dígito de control/);
+  one(dd({ creditor: null, nb: '2', sum: '20.00', txs: [debit({ creditor: 'ES81000B00000000' }), debit({ e2e: 'R-2' })] }), /^1\.2 CdtrSchmeId: Falta/);
+});
+
+test('BIC en cualquier posición', () => {
+  one(errors({ txs: [transfer({ extra: '<CdtrAgt><FinInstnId><BIC>MAL</BIC></FinInstnId></CdtrAgt>' })] }), /^1\.1 CdtrAgt\/FinInstnId\/BIC: BIC «MAL»/);
+  one(errors({ txs: [transfer({ extra: '<CdtrAgt><FinInstnId><BICFI></BICFI></FinInstnId></CdtrAgt>' })] }), /BICFI/);
+  assert.deepEqual(errors({ txs: [transfer({ extra: '<CdtrAgt><FinInstnId><BICFI>ZZZZESZZXXX</BICFI></FinInstnId></CdtrAgt>' })] }), []);
+});
+
+test('avisos: caracteres, longitudes, fecha pasada y dirección', () => {
+  const only = (o, pattern) => {
+    const r = run(message(o));
+    assert.equal(r.counts.error, 0, JSON.stringify(r.findings));
+    one(lines(r, 'aviso'), pattern);
+  };
+  only({ name: 'Peña &amp; Cía' }, /caracteres|Caracteres.*ñ & í/);
+  assert.deepEqual(warnings({ name: "Abc xyz 09 /-?:().,'+" }), []);
+  only({ msgId: 'M'.repeat(36) }, /MsgId: Longitud 36: el máximo es 35/);
+  assert.deepEqual(warnings({ msgId: 'M'.repeat(35), name: 'N'.repeat(70) }), []);
+  only({ name: 'N'.repeat(71) }, /Longitud 71: el máximo es 70/);
+  only({ txs: [transfer({ e2e: 'E'.repeat(36) })] }, /EndToEndId: Longitud 36/);
+  only({ version: 'pain.008.001.02', txs: [debit({ mandate: 'M'.repeat(36) })] }, /MndtId: Longitud 36/);
+  only({ date: '2026-11-27' }, /La fecha de ejecución \(27\/11\/2026\) ya ha pasado/);
+  assert.deepEqual(warnings({ date: TODAY }), []);
+  only({ version: 'pain.008.001.08', date: '2020-01-01' }, /fecha de cobro/);
+  only({ version: 'pain.001.001.09', date: '2020-01-01' }, /ya ha pasado/);
+  only({ date: null }, /ausente o ilegible/);
+  only({ date: '1/12/2026' }, /ausente o ilegible/);
+  const address = (inner) => ({ txs: [transfer({ extra: `<UltmtCdtr><PstlAdr>${inner}</PstlAdr></UltmtCdtr>` })] });
+  const free = '<AdrLine>Calle Inventada 1</AdrLine><AdrLine>Villaficticia</AdrLine>';
+  only(address(free), /aplazó el 9\/9\/2026.*no hay fecha nueva publicada/);
+  only(address(`<Ctry>ES</Ctry>${free}`), /AdrLine/);
+  assert.deepEqual(run(message(address(`<TwnNm>Villa</TwnNm><Ctry>ES</Ctry>${free}`))).findings, []);
+  assert.deepEqual(run(message(address('<StrtNm>Calle</StrtNm>'))).findings, []);
+});
+
+test('nada sin revisar pasa como correcto', () => {
+  const edit = (from, to) => lines(run(message().replace(from, to)), 'error');
+  one(edit('</InstdAmt>', '</InstdAmt><InstdAmt Ccy="EUR">999.00</InstdAmt>'), /repetido/);
+  one(edit('</GrpHdr>', '</GrpHdr><GrpHdr/>'), /repetido/);
+  one(edit('</PmtInf>', `</PmtInf>${transfer({ e2e: 'Z' })}`), /inesperado junto a los lotes/);
+  one(edit('<PmtInfId>', `<Grupo>${transfer({ e2e: 'Z' })}</Grupo><PmtInfId>`), /lugar inesperado/);
+  one(edit('</PmtInf>', '<x:CdtTrfTxInf xmlns:x="urn:otro"/></PmtInf>'), /otro espacio de nombres/);
+  one(edit('</CdtTrfTxInf>', '<DrctDbtTxInf/></CdtTrfTxInf>'), /lugar inesperado/);
+  one(edit('</Document>', '<Extra/></Document>'), /inesperado en Document/);
+  assert.match(lines(run(message().replace('<PmtInfId>', '<Raro/><PmtInfId>')), 'aviso')[0], /no reconocido/);
+  assert.match(lines(run(message().replace('<Cdtr>', '<Cdtr>suelto')), 'aviso')[0], /Texto suelto/);
+  for (const end of ['</CdtTrfTxInf>', '</CstmrCdtTrfInitn>']) {
+    const extra = run(message().replace(end, `<SplmtryData><Envlp><x:a xmlns:x="urn:otro"/></Envlp></SplmtryData>${end}`));
+    assert.deepEqual(extra.counts, { error: 0, aviso: 1 });
+    assert.match(extra.findings[0].message, /no se han revisado/);
+  }
+  const empty = message({ nb: '0', sum: '0', txs: [] });
+  one(lines(run(empty), 'error'), /no contiene operaciones/);
+  assert.equal(run(empty).total, null);
+  const noBatches = run(empty.replace(/<PmtInf>[\s\S]*<\/PmtInf>/, ''));
+  one(lines(noBatches, 'error'), /ningún lote/);
+  assert.match(lines(run(message().replace(/<GrpHdr>.*<\/GrpHdr>/, '')), 'error')[0], /Falta la cabecera/);
+});
+
+test('el ejemplo ficticio tiene exactamente los errores y avisos previstos', () => {
+  const r = run(sampleXml(TODAY));
+  assert.deepEqual(r.counts, { error: 3, aviso: 2 });
+  assert.deepEqual(r.findings.map((f) => `${f.level} ${f.lote}.${f.op} ${f.field.split('/').at(-1)}`), [
+    'error 1.2 IBAN', 'error 2.2 EndToEndId', 'error 2.null CtrlSum', 'aviso 2.1 Nm', 'aviso 2.2 PstlAdr',
+  ]);
+  // 1250,00 + 980,50 + 1100,25 + 300,20 + 45,00 = 3675,95
+  assert.equal(formatAmount(r.total), '3.675,95');
+  assert.match(verdict(r.counts), /3 errores y 2 avisos/);
+});
+
+test('CSV protegido contra fórmulas, también tras separadores internos', () => {
+  for (const [input, expected] of [
+    ['=1+1', "'=1+1"], ['+34', "'+34"], ['-2', "'-2"], ['@x', "'@x"], ['  =1', "  '=1"],
+    ['a;=1', '"a;\'=1"'], ['a,=1', '"a,\'=1"'], ['a\t=1', '"a\t\'=1"'], ['a\n=1', '"a\n\'=1"'], ['a;"=1"', '"a;""\'=1"""'],
+    ['\tx', '"\'\tx"'], ['\rx', '"\'\rx"'], ['normal - texto', 'normal - texto'], [null, ''], [7, '7'], [-125n * 10n ** 15n, '-1,25'],
+  ]) assert.equal(csvCell(input), expected, String(input));
+  const start = performance.now();
+  csvCell('\t'.repeat(1000000));
+  csvCell(`;${' '.repeat(1000000)}`);
+  assert.ok(performance.now() - start < 1000);
+});
+
+test('CSV de operaciones y hallazgos', () => {
+  const r = run(message({ txs: [transfer({ name: '=HYPERLINK("x");=2', amount: '1234.50' })], sum: '1234.50' }));
+  const operations = operationsToCsv(r).split('\r\n');
+  assert.equal(operations[0], '﻿Lote;Operación;EndToEndId;Beneficiario;IBAN;Importe;Moneda;Fecha;Mandato');
+  assert.equal(operations[1], `1;1;R-1;"'=HYPERLINK(""x"");'=2";${IBAN[1]};1234,50;EUR;01/12/2026;`);
+  const findings = findingsToCsv(r).split('\r\n');
+  assert.equal(findings[0], '﻿Gravedad;Lote;Operación;EndToEndId;Campo;Descripción');
+  assert.match(findings[1], /^Aviso;1;1;R-1;Cdtr\/Nm;/);
+});
+
+test('el listado de hallazgos se acota sin falsear el recuento', () => {
+  const r = run(message({ txs: [transfer({ extra: '<IBAN>x</IBAN>'.repeat(50010) })] }));
+  assert.equal(r.counts.error, 50010);
+  assert.equal(r.findings.filter((f) => f.level === 'error').length, 50000);
+  assert.match(findingsToCsv(r), /Nota;.*10 hallazgos más/);
+});
+
+test('10 000 operaciones en menos de 3 s', () => {
+  const xml = bytes(bulk(10000));
+  const start = performance.now();
+  const r = run(decodeXml(xml));
+  const ms = performance.now() - start;
+  assert.equal(r.operations.length, 10000);
+  assert.equal(formatAmount(r.total), '100,00');
+  assert.deepEqual(r.findings, []);
+  assert.ok(ms < 3000, `${ms} ms`);
+});
