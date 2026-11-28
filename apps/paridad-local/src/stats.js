@@ -114,23 +114,22 @@
     return { threshold: thresholdFor(headcount), report };
   }
 
+  // Un aviso por agrupación. Cuentan media y mediana (art. 6.b RD 902/2020), anual y por hora.
   function findFlags(sections, threshold) {
-    const flags = [];
-    if (threshold === null) return flags;
-    for (const section of sections) {
+    if (threshold === null) return [];
+    return sections.flatMap((section) => {
       const total = section.rows[0];
+      const items = [];
       for (const basis of ['annual', 'hourly']) {
-        const e = excess(total[basis].mujer.mean, total[basis].hombre.mean);
-        if (e && e.pct >= threshold - EPSILON) {
-          flags.push({
-            id: JSON.stringify([section.dimension, section.group, basis]),
-            dimension: section.dimension, group: section.group, basis, pct: e.pct, higher: e.higher,
-            legal: section.dimension === 'empresa',
-          });
+        for (const metric of ['mean', 'median']) {
+          const e = excess(total[basis].mujer[metric], total[basis].hombre[metric]);
+          if (e && e.pct >= threshold - EPSILON) items.push({ basis, metric, pct: e.pct, higher: e.higher });
         }
       }
-    }
-    return flags;
+      if (!items.length) return [];
+      const { dimension, group } = section;
+      return [{ id: JSON.stringify([dimension, group]), dimension, group, items, legal: dimension === 'empresa' }];
+    });
   }
 
   function analyze(data, options = {}) {

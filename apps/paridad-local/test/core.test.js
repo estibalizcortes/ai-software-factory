@@ -20,10 +20,10 @@ const sample = () => payroll(
 test('números en formato español e inglés', () => {
   for (const [input, expected] of [
     ['1.234,56', 1234.56], ['1,234.56', 1234.56], ['1.234', 1234], ['1.234.567', 1234567], ['12,5', 12.5],
-    ['12.5', 12.5], ['1500.00', 1500], ['0.500', 0.5], [' 2 000 € ', 2000], ['-3', -3],
+    ['12.5', 12.5], ['1500.00', 1500], ['0.500', 0.5], ['0,500', 0.5], [' 2 000 € ', 2000], ['1\u00a0234,5', 1234.5], ['1,234,567', 1234567], ['-3', -3],
   ]) assert.equal(parseNumber(input), expected, input);
   assert.equal(parseNumber(''), null);
-  for (const bad of ['abc', '1,2,3', '1.23.4', '12€x', '1e5', '1.2,3.4']) assert.ok(Number.isNaN(parseNumber(bad)), bad);
+  for (const bad of ['abc', '1,2,3', '1.23.4', '12€x', '1e5', '1.2,3.4', '1,760', '30,000', '18000 19000', '18000\n500', '1 2']) assert.ok(Number.isNaN(parseNumber(bad)), bad);
 });
 
 test('codificaciones de Excel', () => {
@@ -35,14 +35,33 @@ test('codificaciones de Excel', () => {
 test('delimitadores, comillas, BOM y líneas vacías', () => {
   for (const d of [';', ',', '\t']) {
     const text = '﻿' + ['id', 'Sexo', 'GRUPO', 'Horas', 'Salario base'].join(d) + '\r\n\r\n' +
-      ['"a""1"', 'F', '"Ventas, zona 1;\nnorte"', '1700', '"20.000,50"'].join(d) + '\r\n';
+      ['"a""1"', 'F', '"Ventas, zona 1; norte"', '1700', '"20.000,50"'].join(d) + '\r\n';
     const r = parsePayroll(text);
     assert.deepEqual(r.errors, []);
     assert.equal(r.people[0].id, 'a"1');
-    assert.equal(r.people[0].group, 'Ventas, zona 1;\nnorte');
+    assert.equal(r.people[0].group, 'Ventas, zona 1; norte');
     assert.equal(r.people[0].amounts.salario_base, 20000.5);
   }
   assert.match(payroll('"p1;mujer;A;1;1;0;0').errors[0].message, /comillas/);
+});
+
+test('una comilla mal puesta nunca se traga filas', () => {
+  const run = (...rows) => parsePayroll(['id;sexo;grupo;horas;salario_base', ...rows].join('\n'));
+  const swallowed = run('a;mujer;"Almacen;1760;18000', 'b;hombre;B;1760;19000', 'c;mujer;"B";1760;20000');
+  assert.match(swallowed.errors[0].message, /comillas/);
+  assert.equal(swallowed.people.length, 0);
+  assert.match(run('a;mujer;"Jefe" de turno;1;1').errors[0].message, /comillas/);
+  assert.match(run('a;mujer;A;1;"18"000').errors[0].message, /comillas/);
+  assert.match(run('a;mujer;"A', 'b";1;1').errors[0].message, /salto de línea/);
+  assert.deepEqual(run('a;mujer;Jefe "A";1;1').errors, []); // comillas literales dentro de un campo sin entrecomillar
+});
+
+test('límites de tamaño con un mensaje claro', () => {
+  const run = (n, group) => parsePayroll(['id;sexo;grupo;horas;salario_base',
+    ...Array.from({ length: n }, (_, i) => `p${i};mujer;${group(i)};1;1`)].join('\n')).errors.map((e) => e.message).join();
+  assert.match(run(50001, () => 'A'), /50\.000/);
+  assert.match(run(501, (i) => `G${i}`), /500 grupos/);
+  assert.equal(run(500, (i) => `G${i}`), '');
 });
 
 test('ningún dato dudoso pasa en silencio', () => {
@@ -137,12 +156,22 @@ test('brecha y umbral', () => {
 
 test('avisos: exactamente 5 % cuenta, 4,99 % no, y vale para ambos sentidos', () => {
   const run = (w, m, headcount = 100) => analyze(payroll(`a;mujer;A;1;${w};0;0`, `b;hombre;A;1;${m};0;0`), { headcount }).flags;
-  assert.equal(run('100', '105').filter((f) => f.legal).length, 2); // anual y por hora
-  assert.equal(run('105', '100')[0].higher, 'mujer');
+  const [legal, ...rest] = run('100', '105');
+  assert.equal(legal.legal, true);
+  assert.equal(legal.items.length, 4); // media y mediana, anual y por hora
+  assert.equal(rest.length, 1); // revisión del grupo
+  assert.equal(run('105', '100')[0].items[0].higher, 'mujer');
   assert.equal(run('100', '104,99').length, 0);
   assert.equal(run('100', '124,99', 50).length, 0);
-  assert.equal(run('100', '125', 50).length, 4); // empresa y grupo, anual y por hora
+  assert.equal(run('100', '125', 50).length, 2);
   assert.equal(run('100', '500', 49).length, 0);
+});
+
+test('avisos: basta con que supere el umbral la mediana', () => {
+  const rows = [100, 100, 100].map((v, i) => `m${i};mujer;A;1;${v};0;0`)
+    .concat([100, 106, 106].map((v, i) => `h${i};hombre;A;1;${v};0;0`));
+  const [flag] = analyze(payroll(...rows), { headcount: 100 }).flags;
+  assert.deepEqual(flag.items.map((d) => d.metric), ['median', 'median']); // la media solo difiere un 4 %
 });
 
 test('obligaciones por tamaño', () => {
@@ -183,6 +212,8 @@ test('CSV exportado: sin fórmulas inyectables y con coma decimal', () => {
   assert.equal(csvCell(-12.346), '-12,35'); // un número negativo no es una fórmula
   assert.equal(csvCell('a;"b"'), '"a;""b"""');
   assert.equal(csvCell(null), '');
+  assert.equal(csvCell('a,=1+1'), '"a,=1+1"'); // abierto con separador coma tampoco crea una celda fórmula
+  assert.equal(csvCell('a\tb'), '"a\tb"');
   const csv = registerToCsv(analyze(payroll('a;mujer;=HYPERLINK("x");1;10;0;0')));
   assert.ok(csv.startsWith('﻿Agrupación;'));
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));

@@ -56,7 +56,7 @@
     const items = ['Llevar el registro retributivo de toda la plantilla, incluida la dirección.'];
     items.push(threshold === null
       ? 'Con menos de 50 personas no se aplica el umbral de justificación en el registro.'
-      : `Justificar en el registro las diferencias de medias del ${threshold} % o más.`);
+      : `Justificar en el registro las diferencias de media o mediana del ${threshold} % o más.`);
     items.push(report.required
       ? `Informe de brecha ${report.every}; el primero, antes del ${date(report.first)}.`
       : 'Con menos de 50 personas no hay informe de brecha periódico.');
@@ -68,7 +68,7 @@
     if (!analysis.flags.length) {
       $('avisos').replaceChildren(el('p', {}, threshold === null
         ? 'No se evalúan umbrales con esta plantilla.'
-        : 'Ninguna diferencia de medias alcanza el umbral.'));
+        : 'Ninguna diferencia de medias o medianas alcanza el umbral.'));
       return;
     }
     $('avisos').replaceChildren(...analysis.flags.map((f) => {
@@ -80,11 +80,13 @@
         justifications.set(f.id, text.value);
         mirror.textContent = text.value || 'Sin justificación registrada.';
       });
+      const differences = f.items.map((d) => el('li', {},
+        `${d.metric === 'mean' ? 'Media' : 'Mediana'} ${d.basis === 'annual' ? 'anual' : 'por hora'}: la de ${plural(d.higher)} supera a la otra en un ${percent(d.pct)}.`));
       return el('article', { class: f.legal ? 'flag legal' : 'flag' },
-        el('h4', {}, `${where} · ${f.basis === 'annual' ? 'cómputo anual' : 'por hora'}`),
-        el('p', {}, el('strong', {}, f.legal ? 'Requiere justificación. ' : 'Revisión recomendada. '),
-          `La media de ${plural(f.higher)} supera a la otra en un ${percent(f.pct)}.`),
-        el('label', {}, 'Justificación con criterios objetivos no relacionados con el sexo', text),
+        el('h4', {}, where),
+        el('p', {}, el('strong', {}, f.legal ? 'Requiere justificación.' : 'Revisión recomendada.')),
+        el('ul', {}, ...differences),
+        el('label', {}, `Justificación de «${where}», con criterios objetivos no relacionados con el sexo`, text),
         mirror);
     }));
   }

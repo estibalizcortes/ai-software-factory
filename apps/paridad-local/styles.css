@@ -58,6 +58,7 @@ tr.group th { background: #e8edf5; font-weight: 700; text-align: left; }
 #indicadores td:nth-child(2) { white-space: nowrap; }
 .letter { border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
 .off-screen, .print-only { display: none; }
+.flag p.print-only { white-space: pre-wrap; }
 
 @media print {
   @page { size: A4 landscape; margin: 12mm; }
@@ -72,7 +73,7 @@ tr.group th { background: #e8edf5; font-weight: 700; text-align: left; }
   thead { display: table-header-group; }
   tr, .flag { break-inside: avoid; }
   .flag { padding: .2rem .6rem; margin-bottom: .3rem; }
-  .flag h4, .flag p { margin: 0; }
+  .flag h4, .flag p, .flag ul { margin: 0; }
   .bar, tr.group th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body.print-response #documento { display: none; }
   body.print-response #solicitudes { display: block !important; border: 0; padding: 0; }

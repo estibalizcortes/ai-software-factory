@@ -44,6 +44,8 @@ async function downloaded(page, selector) {
 
   const unlabelled = await page.$$eval('input, select, textarea', (nodes) => nodes.filter((n) => !n.labels.length).map((n) => n.id));
   assert.deepEqual(unlabelled, []);
+  const names = await page.$$eval('textarea', (nodes) => nodes.map((n) => n.labels[0].textContent));
+  assert.equal(new Set(names).size, names.length);
   assert.equal(await page.locator('table:not(:has(caption))').count(), 0);
   ok('todos los controles tienen etiqueta y las tablas título');
 
@@ -59,6 +61,12 @@ async function downloaded(page, selector) {
   await page.locator('#plantilla-total').dispatchEvent('change');
   assert.equal(await page.locator('.flag textarea').first().inputValue(), note);
   ok('la plantilla cambia el umbral y la justificación se conserva');
+
+  await page.locator('.flag textarea').first().fill(`${note}\nSegundo párrafo.`);
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.locator('.flag p.print-only').first().evaluate((n) => getComputedStyle(n).whiteSpace), 'pre-wrap');
+  await page.emulateMedia({ media: 'screen' });
+  await page.locator('.flag textarea').first().fill(note);
 
   await page.selectOption('#agrupacion', '1');
   assert.equal(await page.locator('#tablas-registro > div:visible').count(), 1);
@@ -94,7 +102,11 @@ async function downloaded(page, selector) {
   assert.match(await text(page, '#portada'), /Ficticia SL/);
   assert.equal(await page.getByText(note).filter({ visible: true }).count(), 1);
   if (shots) await page.pdf({ path: path.join(shots, 'informe.pdf'), preferCSSPageSize: true });
-  await page.evaluate(() => document.body.classList.add('print-response'));
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => { window.print = () => { window.printed = document.body.className; }; });
+  await page.getByRole('button', { name: 'Imprimir solo la respuesta' }).click();
+  assert.equal(await page.evaluate(() => window.printed), 'print-response');
+  await page.emulateMedia({ media: 'print' });
   assert.equal(await page.locator('#documento').isVisible(), false);
   assert.equal(await page.locator('.letter').isVisible(), true);
   assert.equal(await page.locator('.warning:visible').count(), 0);
@@ -115,7 +127,8 @@ async function downloaded(page, selector) {
   page.once('dialog', (d) => d.accept());
   await page.click('#borrar');
   assert.equal(await page.locator('#resultados').isVisible(), false);
-  assert.equal(await page.locator('table').count(), 0);
+  assert.equal(await page.locator('table, #personas option, #agrupacion option, #respuesta *').count(), 0);
+  assert.deepEqual(await page.$$eval('#resultados input', (nodes) => nodes.map((n) => n.value).filter(Boolean)), []);
   ok('borrar pide confirmación si hay justificaciones y elimina los datos de la página');
 
   const header = 'id;sexo;grupo;horas;salario_base';

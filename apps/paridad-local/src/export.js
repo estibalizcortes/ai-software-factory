@@ -7,7 +7,7 @@
     if (typeof value === 'number') return Number.isFinite(value) ? String(Math.round(value * 100) / 100).replace('.', ',') : '';
     // Un texto que empiece así puede ejecutarse como fórmula al abrir el CSV.
     const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-    return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    return /[";,\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
   const DIMENSIONS = { empresa: 'Empresa', grupo: 'Grupo o puesto', valor: 'Igual valor' };

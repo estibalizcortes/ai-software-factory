@@ -19,16 +19,20 @@ else
 fi
 git add -A
 
-# Red de seguridad, no sustituye a la revisión del diff: claves conocidas y correos que no sean no-reply.
-added=$(git diff --cached -U0 | grep '^+' || true)
-if printf '%s\n' "$added" | grep -qE 'AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY'; then
-  echo "Posible secreto en el diff: no se hace commit" >&2; exit 3
-fi
-mails=$(printf '%s\n' "$added" | grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' | grep -vE 'noreply|@example\.(com|org)' || true)
-[ -z "$mails" ] || { echo "Correos en el diff: $mails" >&2; exit 3; }
-
-git commit -q -m "$msg" ${COMMIT_TRAILER:+-m "$COMMIT_TRAILER"}
+git diff --cached --quiet || git commit -q -m "$msg" ${COMMIT_TRAILER:+-m "$COMMIT_TRAILER"}
 git merge -q --no-edit origin/main
+
+# Red de seguridad, no sustituye a la revisión del diff: claves conocidas y correos que no sean no-reply.
+# Se revisa todo lo que se va a subir (también commits previos y binarios).
+# Con «<<<» y sin tuberías hacia grep -q: un SIGPIPE con pipefail dejaba pasar la clave.
+outgoing=$(git log -p --text --format=%B origin/main..HEAD | tr -d '\0')
+if grep -aqE 'AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY' <<<"$outgoing"; then
+  echo "Posible secreto en lo que se iba a subir: no hay push. Corrige los commits locales." >&2; exit 3
+fi
+added=$(grep -a '^+' <<<"$outgoing" || true)
+mails=$(grep -aoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$added" | grep -vE 'noreply|@example\.(com|org)' || true)
+[ -z "$mails" ] || { echo "Correos en lo que se iba a subir: $mails" >&2; exit 3; }
+
 git push -q origin HEAD:main
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && echo "OK $(git rev-parse --short HEAD) subido y verificado"

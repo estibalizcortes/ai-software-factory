@@ -9,7 +9,7 @@ calculados **íntegramente en el navegador**. Referencia: Real Decreto-ley 39/20
 | # | Criterio |
 |---|----------|
 | CA1 | Importa CSV con separador `;`, `,` o tabulador; UTF-8, UTF-16 con BOM o Windows-1252; campos entrecomillados; números en formato español. |
-| CA2 | Cualquier dato dudoso (columna desconocida, sexo ambiguo, número mal formado, negativo, horas ≤ 0, id repetido) bloquea el cálculo e indica fila y columna. Nunca se descarta una columna o fila en silencio. |
+| CA2 | Cualquier dato dudoso (columna desconocida, sexo ambiguo, número mal formado o ambiguo como «1,760», negativo, horas ≤ 0, id repetido, comillas mal puestas, salto de línea dentro de un campo) bloquea el cálculo e indica dónde. Nunca se descarta una columna o fila en silencio. Límite: 50 000 filas y 500 grupos. |
 | CA3 | Registro: media y mediana por sexo, anual y por hora, por grupo (y por valor del puesto si existe) y por cada concepto retributivo. Brecha = (H − M) / H × 100; «no calculable» si falta un sexo. |
 | CA4 | Siete indicadores del informe: brecha media; brecha media en complementos; brecha mediana; brecha mediana en complementos; proporción de mujeres y hombres con complementos; distribución por cuartiles; brecha por agrupación y concepto. |
 | CA5 | Umbrales del art. 28.3 ET: ≥ 100 personas → 5 %; 50–99 → 25 %; < 50 → sin umbral. Se avisa a nivel de empresa (anual y por hora) y, como revisión recomendada, por agrupación. Admite escribir la justificación, que sale en el informe. |
@@ -39,7 +39,7 @@ calculados **íntegramente en el navegador**. Referencia: Real Decreto-ley 39/20
 ## Decisiones de interpretación (revisar con asesoría laboral)
 
 1. La brecha se expresa sobre la retribución media de los hombres (art. 2 bis.4 del texto).
-2. El umbral se evalúa como (mayor − menor) / menor sobre **medias**. Es la lectura prudente de «superior en un … por ciento»: marca todo lo que marcaría el cálculo sobre la mayor, y algo más. La mediana se muestra, pero no dispara el aviso.
+2. El umbral se evalúa sobre **media o mediana** de la retribución total (art. 6.b RD 902/2020; el art. 28.3 ET habla de promedios), anual y por hora, como (mayor − menor) / menor. Es la lectura prudente de «superior en un … por ciento»: marca todo lo que marcaría el cálculo sobre la mayor, y algo más.
 3. Cada concepto se promedia entre **quienes lo perciben** (importe > 0); la proporción de perceptores se muestra aparte.
 4. «Complementos» = columnas `complemento:`. Pagas extra y extrasalariales cuentan en el total, no en complementos.
 5. Los cuartiles se forman con la retribución total por hora en cuatro tramos de igual tamaño; los empates en la frontera se reparten en proporción a su composición por sexo, así el resultado no depende del orden del fichero.
