@@ -21,3 +21,6 @@ Los pies de commit se pasan en `COMMIT_TRAILER`. El script no sustituye a la rev
 
 ## Mejoras
 - 28/11/2026: creado `checkpoint.sh` para no repetir a mano las comprobaciones de cada push.
+- 28/11/2026: el reparto «un subagente programa su carpeta, otro revisa, el director integra» funcionó; los revisores hallaron defectos graves que las pruebas propias no veían. Mantenerlo siempre.
+- 28/11/2026: `checkpoint.test.sh` comprueba el control de secretos; ejecutarlo si se toca `checkpoint.sh`.
+- Lectura de normas: pedir al subagente web que lea el PDF por tramos (offset) y distinga texto literal de resumen.

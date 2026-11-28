@@ -41,3 +41,4 @@ CI: [apps.yml](../../.github/workflows/apps.yml).
 
 ## Licencia
 Todos los derechos reservados. Ver [LICENSE](../../LICENSE). Sin dependencias de terceros en la aplicación; Playwright (Apache-2.0) se usa solo para probar.
+Negocio: [BUSINESS.md](docs/BUSINESS.md).

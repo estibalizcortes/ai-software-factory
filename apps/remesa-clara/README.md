@@ -51,3 +51,8 @@ E2E_OUTPUT=/ruta/capturas npm run e2e      # además, capturas y PDF
 
 Todos los datos de ejemplo y de prueba son ficticios. La aplicación no tiene dependencias de terceros;
 Playwright (Apache-2.0) se usa solo para probar.
+
+CI: [apps.yml](../../.github/workflows/apps.yml). Negocio: [BUSINESS.md](docs/BUSINESS.md).
+
+## Licencia
+Todos los derechos reservados. Ver [LICENSE](../../LICENSE).
