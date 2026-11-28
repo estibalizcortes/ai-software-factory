@@ -66,7 +66,7 @@ const fits = async (page, what) => {
   if (shots) await page.screenshot({ path: path.join(shots, 'escritorio.png'), fullPage: true });
 
   const operations = await downloaded(page, '#csv-operaciones');
-  assert.match(operations, /^﻿Lote;Operación;EndToEndId;Beneficiario;IBAN;Importe;/);
+  assert.match(operations, /^\ufeffLote;Operación;EndToEndId;Beneficiario;IBAN;Importe;/);
   assert.match(operations, /1;1;NOMINA-001;Persona Ficticia Uno;ES2299990000000000000002;1250,00;EUR;/);
   const findings = await downloaded(page, '#csv-hallazgos');
   assert.equal(findings.trim().split('\r\n').length, 6);

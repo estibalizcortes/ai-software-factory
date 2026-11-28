@@ -27,8 +27,8 @@ Qué se comprueba, con qué gravedad y qué queda pendiente de verificar: [espec
 Versiones admitidas: pain.001.001.03, pain.001.001.09, pain.008.001.02 y pain.008.001.08.
 
 ## Limitaciones
-- No comprueba el esquema XSD: un fichero con elementos mal ordenados o desconocidos dentro de una
-  operación puede pasar sin hallazgos. Tampoco `PmtMtd`, `PmtInfId`, `ChrgBr`, `SeqTp`, plazos ni importe máximo.
+- No comprueba el esquema XSD: un fichero con elementos mal ordenados, o desconocidos en la cabecera
+  (`GrpHdr`), dentro de una operación o en cualquier bloque interno, puede pasar sin hallazgos. Tampoco `PmtMtd`, `PmtInfId`, `ChrgBr`, `SeqTp`, plazos ni importe máximo.
 - La longitud del IBAN solo se comprueba para los países SEPA de la tabla; en el resto se avisa.
 - Solo se comprueba el dígito de control de identificadores de acreedor españoles.
 - La tabla de IBAN y varias reglas no se han contrastado con las guías del EPC ([pendientes](docs/SPEC.md#pendiente-de-verificar-contra-las-guías-del-epc--iso-20022)).

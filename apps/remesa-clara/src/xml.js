@@ -48,18 +48,24 @@
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
       const lossy = new TextDecoder('utf-8').decode(bytes);
-      throw new XmlError('Hay bytes que no son UTF-8 válido.', lineAt(lossy, lossy.indexOf('�')));
+      throw new XmlError('Hay bytes que no son UTF-8 válido.', lineAt(lossy, lossy.indexOf('\ufffd')));
     }
   }
 
-  const INVALID_CHAR = /[^\t\n\r\x20-퟿-�\u{10000}-\u{10FFFF}]/u;
-  const NAME = /^[A-Za-z_\u0080-￿][A-Za-z0-9._\-\u0080-￿]*(:[A-Za-z_\u0080-￿][A-Za-z0-9._\-\u0080-￿]*)?$/;
+  const INVALID_CHAR = /[^\t\n\r\x20-\ud7ff\ue000-\ufffd\u{10000}-\u{10FFFF}]/u;
+  // Nombres de XML 1.0 (5.ª ed.); «:» solo separa prefijo y nombre local.
+  const NAME_START = 'A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D'
+    + '\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}';
+  const LOCAL = `[${NAME_START}][${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*`;
+  const NAME = new RegExp(`^${LOCAL}(?::${LOCAL})?$`, 'u');
+  // Declaración XML completa: version, y opcionalmente encoding y standalone, en ese orden y entrecomillados.
+  const DECLARATION = /<\?xml[ \t\n]+version[ \t\n]*=[ \t\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(?:"[A-Za-z][A-Za-z0-9._-]*"|'[A-Za-z][A-Za-z0-9._-]*'))?(?:[ \t\n]+standalone[ \t\n]*=[ \t\n]*(?:"(?:yes|no)"|'(?:yes|no)'))?[ \t\n]*\?>/y;
   const NAMED = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 
   // Devuelve el elemento raíz: { name, uri, attrs, children, text }.
   function parseXml(source) {
     if (source.length > MAX_BYTES) throw new XmlError('El fichero supera los 20 MB.');
-    const text = source.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    const text = source.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
     let pos = 0;
     const fail = (message, at = pos) => { throw new XmlError(message, lineAt(text, at)); };
 
@@ -152,11 +158,17 @@
         if (declares(name)) scope[name.slice(6)] = value; // «xmlns» queda con la clave vacía
       }
       const attrs = Object.create(null);
+      const expanded = new Set();
       for (const [name, value] of attributes) {
         if (declares(name)) continue;
         const colon = name.indexOf(':');
-        if (colon === -1) attrs[name] = value;
-        else if (!scope[name.slice(0, colon)]) fail(`Prefijo «${clip(name.slice(0, colon))}» sin declarar.`);
+        if (colon === -1) { attrs[name] = value; continue; }
+        const uri = scope[name.slice(0, colon)];
+        if (!uri) fail(`Prefijo «${clip(name.slice(0, colon))}» sin declarar.`);
+        // Dos prefijos del mismo espacio de nombres no permiten repetir un atributo.
+        const key = `${name.slice(colon + 1)} ${uri}`; // el nombre local no puede contener espacios
+        if (expanded.has(key)) fail(`Atributo «${clip(name)}» repetido con otro prefijo.`);
+        expanded.add(key);
       }
       const colon = raw.indexOf(':');
       const prefix = colon === -1 ? '' : raw.slice(0, colon);
@@ -173,7 +185,11 @@
       }
     }
 
-    if (/^<\?xml[ \t\n]/.test(text)) skipTo('?>', 5, 'Declaración XML sin cerrar.');
+    if (/^<\?xml[ \t\n?]/.test(text)) {
+      DECLARATION.lastIndex = 0;
+      if (!DECLARATION.test(text)) fail('Declaración XML mal formada.');
+      pos = DECLARATION.lastIndex;
+    }
 
     while (pos < text.length) {
       const top = stack[stack.length - 1];
@@ -200,8 +216,11 @@
       } else if (text.startsWith('<!', pos)) {
         fail('DOCTYPE y declaraciones DTD no admitidos (pueden definir entidades externas).');
       } else if (text.startsWith('<?', pos)) {
-        if (/^<\?xml[ \t\n?]/i.test(text.slice(pos, pos + 6))) fail('La declaración XML solo puede ir al principio.');
-        skipTo('?>', pos + 2, 'Instrucción de proceso sin cerrar.');
+        const start = pos;
+        pos += 2;
+        if (readName().toLowerCase() === 'xml') fail('La declaración XML solo puede ir al principio.', start);
+        if (!text.startsWith('?>', pos) && !skipSpace()) fail('Instrucción de proceso mal formada.');
+        skipTo('?>', pos, 'Instrucción de proceso sin cerrar.');
       } else if (text[pos + 1] === '/') {
         pos += 2;
         const name = readName();

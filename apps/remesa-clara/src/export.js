@@ -16,7 +16,7 @@
     return /[";,\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
-  const toCsv = (rows) => `﻿${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
+  const toCsv = (rows) => `\ufeff${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 
   const operationsToCsv = (result) => toCsv([
     ['Lote', 'Operación', 'EndToEndId', result.otherTitle, 'IBAN', 'Importe', 'Moneda', 'Fecha', 'Mandato'],

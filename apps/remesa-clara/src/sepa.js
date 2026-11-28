@@ -59,8 +59,10 @@
 
   // AT-02: los dígitos de control se calculan sin las posiciones 5 a 7 (sufijo).
   function checkCreditorId(id) {
-    if (!/^ES/i.test(id)) return { level: 'aviso', message: 'no es español: no se ha comprobado su dígito de control' };
-    const national = id.slice(7).replace(/[^A-Za-z0-9]/g, '');
+    // Se considera español aunque lleve espacios o signos delante: así no se escapa como extranjero.
+    if (!/^[^A-Za-z0-9]*ES/i.test(id)) return { level: 'aviso', message: 'no es español: no se ha comprobado su dígito de control' };
+    if (!/^ES[0-9]{2}[A-Z0-9]+$/i.test(id)) return { level: 'error', message: 'formato no válido: solo letras y cifras, sin espacios ni signos' };
+    const national = id.slice(7);
     const expected = national && String(98 - mod97(`${national}ES00`)).padStart(2, '0');
     if (!national || id.slice(2, 4) !== expected) return { level: 'error', message: 'dígito de control incorrecto o identificador incompleto' };
     return id.length === 16 ? null : { level: 'aviso', message: `longitud ${id.length}; la habitual en España es 16` };
@@ -104,6 +106,7 @@
   const clip = (s, max = 60) => (s.length > max ? `${s.slice(0, max)}…` : s);
   const showDate = (iso) => iso.split('-').reverse().join('/');
   const NON_SEPA = /[^a-zA-Z0-9/\-?:().,'+ ]/gu;
+  const VALUE_ONLY = new Set(['IBAN', 'BIC', 'BICFI', 'BICOrBEI', 'AnyBIC']);
   const MAX_LENGTH = { MsgId: 35, EndToEndId: 35, MndtId: 35 };
   const PARTIES = new Set(['InitgPty', 'Dbtr', 'Cdtr', 'UltmtDbtr', 'UltmtCdtr']);
   // shortcut: se listan como mucho 50 000 hallazgos de cada gravedad; el recuento sigue siendo exacto.
@@ -149,10 +152,22 @@
     }
     const valueOf = (node) => (node && !node.children.length && node.text.trim() ? node.text : null);
     const optional = (node, path, at) => valueOf(find(node, path, at));
+    // Como optional, pero un elemento presente sin un valor legible es un error y no cuenta como ausente.
+    function readable(node, path, at) {
+      const found = find(node, path, at);
+      const value = valueOf(found);
+      if (found && value === null) report('error', at, path, `«${found.name}» está presente pero es ilegible (vacío o con elementos dentro).`);
+      return found ? value : undefined;
+    }
     function required(node, path, at, what) {
       const value = optional(node, path, at);
       if (value === null) report('error', at, path, `Falta ${what}.`);
       return value;
+    }
+
+    // Ningún contenedor de estos mensajes admite texto; solo el espacio en blanco de XML.
+    function noStrayText(node, at, field) {
+      if (/[^ \t\r\n]/.test(node.text)) report('error', at, field, `Texto suelto entre elementos («${clip(node.text.trim(), 40) || 'espacio no admitido en XML'}»): no se ha revisado.`);
     }
 
     // Comprobaciones que valen para cualquier elemento, esté donde esté.
@@ -166,8 +181,11 @@
         && !(optional(node, 'TwnNm', at) && optional(node, 'Ctry', at))) {
         report('aviso', at, here, 'Dirección solo en líneas libres (AdrLine), sin población (TwnNm) y país (Ctry). El EPC aplazó el 9/9/2026 la exigencia de dirección estructurada o híbrida y no hay fecha nueva publicada.');
       }
+      if (VALUE_ONLY.has(node.name) && node.children.length) {
+        return report('error', at, here, `${node.name} contiene elementos en lugar de un valor: no se puede validar.`);
+      }
       if (node.children.length) {
-        if (node.text.trim()) report('aviso', at, here, 'Texto suelto entre elementos: no se ha revisado.');
+        noStrayText(node, at, here);
         for (const child of node.children) walk(child, at, here, node.name);
         return undefined;
       }
@@ -185,7 +203,7 @@
         const problem = checkIban(value);
         if (problem) report(problem.level, at, here, `IBAN «${clip(value, 40)}»: ${problem.message}.`);
       }
-      if (['BIC', 'BICFI', 'BICOrBEI', 'AnyBIC'].includes(node.name) && !isBic(value)) {
+      if (node.name !== 'IBAN' && VALUE_ONLY.has(node.name) && !isBic(value)) {
         report('error', at, here, `BIC «${clip(value, 20)}» con formato no válido.`);
       }
       const max = Object.hasOwn(MAX_LENGTH, node.name) ? MAX_LENGTH[node.name]
@@ -196,17 +214,15 @@
 
     function checkTotals(node, at, count, sum, isHeader) {
       const scope = isHeader ? 'del fichero' : 'del lote';
-      const declared = optional(node, 'NbOfTxs', at);
-      if (declared === null) {
+      const declared = readable(node, 'NbOfTxs', at);
+      if (declared === undefined) {
         report(isHeader ? 'error' : 'aviso', at, 'NbOfTxs', `Falta el número de operaciones ${scope}: no se ha podido contrastar.`);
-      } else if (!/^[0-9]{1,15}$/.test(declared.trim()) || Number(declared) !== count) {
+      } else if (declared !== null && (!/^[0-9]{1,15}$/.test(declared.trim()) || Number(declared) !== count)) {
         report('error', at, 'NbOfTxs', `NbOfTxs ${scope} declara «${clip(declared, 20)}» y hay ${count}.`);
       }
-      const control = optional(node, 'CtrlSum', at);
-      if (control === null) {
-        report('aviso', at, 'CtrlSum', `Sin suma de control ${scope}: no se ha podido contrastar el importe.`);
-        return;
-      }
+      const control = readable(node, 'CtrlSum', at);
+      if (control === undefined) report('aviso', at, 'CtrlSum', `Sin suma de control ${scope}: no se ha podido contrastar el importe.`);
+      if (typeof control !== 'string') return;
       const parsed = parseDecimal(control);
       if (!parsed) report('error', at, 'CtrlSum', `CtrlSum ${scope} «${clip(control, 20)}» no es un número válido.`);
       else if (sum === null) report('error', at, 'CtrlSum', `No se puede comprobar CtrlSum ${scope}: hay importes ausentes o ilegibles.`);
@@ -216,6 +232,8 @@
     }
 
     const header = location();
+    noStrayText(document, header, 'Document');
+    noStrayText(main[0], header, type.initiation);
     for (const extra of document.children) {
       if (extra !== main[0]) report('error', header, clip(extra.name), 'Elemento inesperado en Document: no se ha revisado.');
     }
@@ -230,6 +248,7 @@
     let msgId = null;
     if (!groupHeader) report('error', header, 'GrpHdr', 'Falta la cabecera del mensaje (GrpHdr).');
     else {
+      noStrayText(groupHeader, header, 'GrpHdr');
       for (const child of groupHeader.children) walk(child, header, 'GrpHdr', 'GrpHdr');
       msgId = required(groupHeader, 'MsgId', header, 'el identificador del mensaje (MsgId)');
       const created = required(groupHeader, 'CreDtTm', header, 'la fecha de creación (CreDtTm)');
@@ -246,6 +265,7 @@
     batches.forEach((batch, batchIndex) => {
       const lote = batchIndex + 1;
       const at = location(lote);
+      noStrayText(batch, at, 'PmtInf');
       const txs = [];
       for (const child of batch.children) {
         if (child.uri === ns && child.name === type.tx) { txs.push(child); continue; }
@@ -264,12 +284,13 @@
       if (!date) report('aviso', at, type.date, `Fecha ${type.dateName} ausente o ilegible: no se ha podido revisar.`);
       else if (date < today) report('aviso', at, type.date, `La fecha ${type.dateName} (${showDate(date)}) ya ha pasado.`);
 
-      const batchCreditor = kind === '008' ? optional(batch, 'CdtrSchmeId/Id/PrvtId/Othr/Id', at) : null;
+      // undefined: no está; null: está pero es ilegible (ya señalado).
+      const batchCreditor = kind === '008' ? readable(batch, 'CdtrSchmeId/Id/PrvtId/Othr/Id', at) : undefined;
       const checkCreditor = (id, where, path) => {
-        const problem = checkCreditorId(id.trim());
+        const problem = checkCreditorId(id);
         if (problem) report(problem.level, where, path, `Identificador de acreedor «${clip(id, 40)}»: ${problem.message}.`);
       };
-      if (batchCreditor !== null) checkCreditor(batchCreditor, at, 'CdtrSchmeId');
+      if (typeof batchCreditor === 'string') checkCreditor(batchCreditor, at, 'CdtrSchmeId');
       if (!txs.length) report('error', at, type.tx, 'El lote no contiene operaciones.');
 
       let sum = 0n;
@@ -278,6 +299,7 @@
         const op = txIndex + 1;
         const e2e = optional(tx, 'PmtId/EndToEndId', location(lote, op));
         const here = location(lote, op, e2e || '');
+        noStrayText(tx, here, type.tx);
         for (const child of tx.children) walk(child, here, '', type.tx);
 
         if (e2e === null) report('error', here, 'PmtId/EndToEndId', 'Falta la referencia EndToEndId.');
@@ -312,9 +334,9 @@
           mandate = required(tx, 'DrctDbtTx/MndtRltdInf/MndtId', here, 'la referencia del mandato (MndtId)');
           const signed = required(tx, 'DrctDbtTx/MndtRltdInf/DtOfSgntr', here, 'la fecha de firma del mandato (DtOfSgntr)');
           if (signed !== null && !isoDate(signed)) report('error', here, 'DtOfSgntr', `Fecha de firma «${clip(signed, 20)}» no válida.`);
-          const own = optional(tx, 'DrctDbtTx/CdtrSchmeId/Id/PrvtId/Othr/Id', here);
-          if (own !== null) checkCreditor(own, here, 'DrctDbtTx/CdtrSchmeId');
-          else if (batchCreditor === null) withoutCreditor.push(here);
+          const own = readable(tx, 'DrctDbtTx/CdtrSchmeId/Id/PrvtId/Othr/Id', here);
+          if (typeof own === 'string') checkCreditor(own, here, 'DrctDbtTx/CdtrSchmeId');
+          else if (own === undefined && batchCreditor === undefined) withoutCreditor.push(here);
         }
         operations.push({
           lote, op, e2e: e2e || '', name: name || '', iban: iban || '', date: date || '', mandate: mandate || '',
@@ -322,7 +344,7 @@
         });
       });
 
-      if (kind === '008' && batchCreditor === null) {
+      if (kind === '008' && batchCreditor === undefined) {
         // Si no lo trae ni el lote ni ninguna operación, un solo hallazgo en el lote.
         for (const where of withoutCreditor.length === txs.length ? [at] : withoutCreditor) {
           report('error', where, 'CdtrSchmeId', 'Falta el identificador de acreedor (CdtrSchmeId/Id/PrvtId/Othr/Id).');

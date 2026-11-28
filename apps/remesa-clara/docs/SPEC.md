@@ -32,7 +32,7 @@ nunca modifica el fichero. Usuarios: pymes, asociaciones y gestorías.
 | `EndToEndId` repetido con valor `NOTPROVIDED` | Aviso |
 | `MsgId`, `CreDtTm`, nombres y, en adeudos, `MndtId`, `DtOfSgntr` e identificador de acreedor ausentes | Error |
 | `CreDtTm` o `DtOfSgntr` que no son una fecha válida | Error |
-| Identificador de acreedor `ES…` con dígito de control incorrecto | Error |
+| Identificador de acreedor `ES…` con espacios o signos, o con dígito de control incorrecto | Error |
 | Identificador de acreedor `ES…` de longitud distinta de 16, o de otro país (dígito no comprobado) | Aviso |
 | Fecha de ejecución o cobro ausente, ilegible o pasada | Aviso |
 | Caracteres fuera de `a-z A-Z 0-9 / - ? : ( ) . , ' +` y espacio | Aviso |
@@ -41,7 +41,10 @@ nunca modifica el fichero. Usuarios: pymes, asociaciones y gestorías.
 | Elemento repetido en un campo que se revisa | Error |
 | Lote o fichero sin operaciones; falta `GrpHdr` | Error |
 | Lote u operación fuera de su sitio, elemento de otro espacio de nombres o inesperado junto a los lotes | Error |
-| Elemento no reconocido dentro de un lote, `SplmtryData` o texto suelto entre elementos | Aviso |
+| Texto suelto en `Document`, bloque principal, `GrpHdr`, lote, operación o cualquier elemento con hijos | Error |
+| `IBAN` o BIC con elementos dentro en lugar de un valor | Error |
+| `CtrlSum`, `NbOfTxs` o identificador de acreedor presentes pero vacíos o con elementos dentro | Error |
+| Elemento no reconocido como hijo directo de un lote, o `SplmtryData` | Aviso |
 
 ## Pendiente de verificar contra las guías del EPC / ISO 20022
 
@@ -62,6 +65,6 @@ No se han podido consultar fuentes externas al programar. Contrastar antes de en
 ## No se comprueba
 
 Esquema XSD (orden, tipos, cardinalidades ni elementos no reconocidos dentro de operaciones o bloques
-internos), `PmtInfId`, `PmtMtd`, `ChrgBr`, `SvcLvl`, `LclInstrm`, `SeqTp`, importe máximo, fecha de
+internos, tampoco en la cabecera), `PmtInfId`, `PmtMtd`, `ChrgBr`, `SvcLvl`, `LclInstrm`, `SeqTp`, importe máximo, fecha de
 firma frente a fecha de cobro, plazos de presentación, datos del presentador, titularidad o existencia
 de las cuentas ni reglas propias de cada banco.

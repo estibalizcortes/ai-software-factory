@@ -28,7 +28,7 @@ const rejectsXml = (xml, pattern, line) => assert.throws(() => parseXml(xml), (e
 // --- Lector XML ---
 
 test('XML: elementos, atributos, espacios de nombres, texto, comentarios, CDATA y entidades', () => {
-  const root = parseXml('﻿<?xml version="1.0"?>\r\n<!-- c --><?pi x?>\r\n<p:a xmlns:p="urn:p" xmlns="urn:d" k = \'1 &amp; 2\' p:z="3">' +
+  const root = parseXml('\ufeff<?xml version="1.0"?>\r\n<!-- c --><?pi x?>\r\n<p:a xmlns:p="urn:p" xmlns="urn:d" k = \'1 &amp; 2\' p:z="3">' +
     '<b>x &lt;&gt;&quot;&apos; &#241;&#x20AC;&#x1F600;<!-- dentro --><![CDATA[<c>&amp;]]>y</b><p:c xmlns:p="urn:otro"/><vacio /></p:a >\n<!-- fin -->\n');
   assert.equal(root.name, 'a');
   assert.equal(root.uri, 'urn:p');
@@ -95,14 +95,14 @@ test('XML: profundidad, tamaño, número de elementos y de atributos', () => {
 test('codificaciones: UTF-8 con y sin BOM e ISO-8859-1 declarada', () => {
   const xml = '<a>Peña</a>';
   assert.equal(parseXml(decodeXml(bytes(xml))).text, 'Peña');
-  assert.equal(parseXml(decodeXml(bytes(`﻿<?xml version="1.0" encoding="utf-8"?>${xml}`))).text, 'Peña');
+  assert.equal(parseXml(decodeXml(bytes(`\ufeff<?xml version="1.0" encoding="utf-8"?>${xml}`))).text, 'Peña');
   const latin = `<?xml version="1.0" encoding="ISO-8859-1"?>${xml}`;
   assert.equal(parseXml(decodeXml(bytes(latin, 'latin1'))).text, 'Peña');
   // El byte 0x80 en ISO-8859-1 es U+0080, no el euro de Windows-1252.
   assert.equal(decodeXml(new Uint8Array([...bytes(latin.replace('Peña', ''), 'latin1'), 0x80])).at(-1), '\u0080');
   assert.throws(() => decodeXml(bytes('<a>\nPeña</a>', 'latin1')), (e) => e.line === 2 && /UTF-8/.test(e.message));
   assert.throws(() => decodeXml(bytes('<?xml version="1.0" encoding="windows-1252"?><a/>')), /no admitida/);
-  assert.throws(() => decodeXml(bytes(`﻿${latin}`)), /declara otra/);
+  assert.throws(() => decodeXml(bytes(`\ufeff${latin}`)), /declara otra/);
   assert.throws(() => decodeXml(new Uint8Array([0xff, 0xfe, 0x3c, 0])), /UTF-16/);
 });
 
@@ -165,7 +165,8 @@ test('identificador de acreedor AT-02', () => {
   assert.equal(checkCreditorId('ES82000B00000000').level, 'error');
   assert.equal(checkCreditorId('ES81000B00000001').level, 'error');
   assert.equal(checkCreditorId('ES81000').level, 'error');
-  assert.match(checkCreditorId('ES81000B-00000000').message, /longitud 17/);
+  // Diez caracteres: 11·10^15 + 142800; 10^15 ≡ 45; 11·45 ≡ 10; +16 = 26; control 98 − 26 = 72.
+  assert.match(checkCreditorId('ES72000B000000000').message, /longitud 17/);
   assert.match(checkCreditorId('DE98ZZZ09999999999').message, /no es español/);
 });
 
@@ -339,7 +340,6 @@ test('nada sin revisar pasa como correcto', () => {
   one(edit('</CdtTrfTxInf>', '<DrctDbtTxInf/></CdtTrfTxInf>'), /lugar inesperado/);
   one(edit('</Document>', '<Extra/></Document>'), /inesperado en Document/);
   assert.match(lines(run(message().replace('<PmtInfId>', '<Raro/><PmtInfId>')), 'aviso')[0], /no reconocido/);
-  assert.match(lines(run(message().replace('<Cdtr>', '<Cdtr>suelto')), 'aviso')[0], /Texto suelto/);
   for (const end of ['</CdtTrfTxInf>', '</CstmrCdtTrfInitn>']) {
     const extra = run(message().replace(end, `<SplmtryData><Envlp><x:a xmlns:x="urn:otro"/></Envlp></SplmtryData>${end}`));
     assert.deepEqual(extra.counts, { error: 0, aviso: 1 });
@@ -379,10 +379,10 @@ test('CSV protegido contra fórmulas, también tras separadores internos', () =>
 test('CSV de operaciones y hallazgos', () => {
   const r = run(message({ txs: [transfer({ name: '=HYPERLINK("x");=2', amount: '1234.50' })], sum: '1234.50' }));
   const operations = operationsToCsv(r).split('\r\n');
-  assert.equal(operations[0], '﻿Lote;Operación;EndToEndId;Beneficiario;IBAN;Importe;Moneda;Fecha;Mandato');
+  assert.equal(operations[0], '\ufeffLote;Operación;EndToEndId;Beneficiario;IBAN;Importe;Moneda;Fecha;Mandato');
   assert.equal(operations[1], `1;1;R-1;"'=HYPERLINK(""x"");'=2";${IBAN[1]};1234,50;EUR;01/12/2026;`);
   const findings = findingsToCsv(r).split('\r\n');
-  assert.equal(findings[0], '﻿Gravedad;Lote;Operación;EndToEndId;Campo;Descripción');
+  assert.equal(findings[0], '\ufeffGravedad;Lote;Operación;EndToEndId;Campo;Descripción');
   assert.match(findings[1], /^Aviso;1;1;R-1;Cdtr\/Nm;/);
 });
 
@@ -402,4 +402,104 @@ test('10 000 operaciones en menos de 3 s', () => {
   assert.equal(formatAmount(r.total), '100,00');
   assert.deepEqual(r.findings, []);
   assert.ok(ms < 3000, `${ms} ms`);
+});
+
+// --- Defectos de la revisión independiente ---
+
+test('texto suelto en cualquier contenedor es un error', () => {
+  for (const version of ['pain.001.001.03', 'pain.008.001.02']) {
+    const dd = version.startsWith('pain.008');
+    const tx = dd ? 'DrctDbtTxInf' : 'CdtTrfTxInf';
+    const initiation = dd ? 'CstmrDrctDbtInitn' : 'CstmrCdtTrfInitn';
+    const document = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:${version}">`;
+    for (const after of [document, `<${initiation}>`, '<GrpHdr>', '<PmtInf>', `<${tx}>`, '<PmtId>']) {
+      for (const stray of ['999999.00 BASURA', '<![CDATA[x]]>', '\u00a0']) {
+        const xml = message({ version }).replace(after, after + stray);
+        assert.ok(xml.includes(stray), after);
+        one(lines(run(xml), 'error'), /Texto suelto/);
+      }
+    }
+  }
+});
+
+test('IBAN y BIC con elementos hijos son un error', () => {
+  for (const name of ['BIC', 'BICFI', 'BICOrBEI', 'AnyBIC']) {
+    one(errors({ txs: [transfer({ extra: `<CdtrAgt><${name}><V>MAL</V></${name}></CdtrAgt>` })] }), /no se puede validar/);
+  }
+  const charges = '<ChrgsAcct><Id><IBAN><V>ES00</V></IBAN></Id></ChrgsAcct>';
+  one(lines(run(message().replace('<PmtInfId>', `${charges}<PmtInfId>`)), 'error'), /^1\.- ChrgsAcct\/Id\/IBAN: .*no se puede validar/);
+});
+
+test('CtrlSum y NbOfTxs presentes pero ilegibles son un error', () => {
+  for (const bad of ['', ' ', '999.00<x/>', '<x>10.00</x>']) {
+    for (const [o, where] of [[{ sum: bad, batchSum: '10.00' }, '-.- CtrlSum'], [{ batchSum: bad }, '1.- CtrlSum'],
+      [{ nb: bad, batchNb: '1' }, '-.- NbOfTxs'], [{ batchNb: bad }, '1.- NbOfTxs']]) {
+      const r = run(message(o));
+      const unreadable = lines(r, 'error').filter((l) => l.includes('ilegible'));
+      one(unreadable, /ilegible/);
+      assert.ok(unreadable[0].startsWith(where), `${where} ${bad}`);
+      assert.equal(r.counts.aviso, 0, bad);
+    }
+  }
+});
+
+test('identificador de acreedor ilegible, aunque haya otro válido en el lote', () => {
+  const version = 'pain.008.001.02';
+  for (const bad of ['', 'ES81000B00000000<x/>']) {
+    one(errors({ version, txs: [debit({ creditor: bad })] }).filter((l) => l.includes('ilegible')), /^1\.1 /);
+    one(errors({ version, creditor: bad }).filter((l) => l.includes('ilegible')), /^1\.- /);
+  }
+});
+
+test('AT-02 español: sin espacios ni signos', () => {
+  for (const bad of ['ES81   B00000000', ' ES81000B00000000 ', 'ES81###B00000000', 'ES81000B0000 0000',
+    '\nES81000B00000000', 'ES81000B00000000\u00a0', 'ES81000B-00000000', '.ES81000B00000000']) {
+    assert.equal(checkCreditorId(bad)?.level, 'error', JSON.stringify(bad));
+    assert.ok(errors({ version: 'pain.008.001.02', creditor: bad }).length === 1, JSON.stringify(bad));
+  }
+  assert.equal(checkCreditorId('es81000b00000000'), null);
+});
+
+test('XML: declaración, instrucciones de proceso, atributos y nombres estrictos', () => {
+  for (const xml of ['<?xml basura <<< ?><a/>', '<?xml version="1.0" encoding=UTF-8?><a/>', '<?xml?><a/>', '<?xml ?><a/>',
+    '<?xml encoding="UTF-8"?><a/>', '<?xml version=1.0?><a/>', '<?xml version="1.0"encoding="UTF-8"?><a/>',
+    '<?xml version="1.0" standalone="quizá"?><a/>', '<?xml version="1.0" otro="1"?><a/>', '<?xml version="1.0\'?><a/>']) {
+    rejectsXml(xml, /Declaración XML/, 1);
+  }
+  for (const xml of ['<??><a/>', '<a><??></a>', '<? pi?><a/>', '<?1?><a/>', '<?pi"x"?><a/>', '<a/><?XML x?>']) rejectsXml(xml, /./);
+  rejectsXml('<a xmlns:p="u" xmlns:q="u"\np:x="1" q:x="2"/>', /repetido/);
+  for (const name of ['·', '-a', '.a', '\u0300a', 'a\u00a0', 'a×b', '\u2028', 'a:·']) rejectsXml(`<${name}/>`, /no válido/);
+  rejectsXml('<a ·="1"/>', /no válido/);
+  // Lo válido sigue entrando.
+  for (const xml of [
+    '<?xml version="1.0"?><a/>', "<?xml version='1.0' encoding='utf-8' standalone='no' ?><a/>",
+    '<?xml\nversion = "1.0"\nencoding = "ISO-8859-1"\nstandalone="yes"\n?>\n<a/>', '<?xml-stylesheet href="x"?><a/>',
+    '<?pi?><a><?otra ? > ?></a>', '<a xmlns:p="u" xmlns:q="v" p:x="1" q:x="2" x="3"/>', '<año·1-._ ñ="1"/>', '<𐐷a𐐷/>',
+  ]) assert.ok(parseXml(xml), xml);
+  const start = performance.now();
+  for (const input of [`<?xml version="1.0"${' '.repeat(5e6)}x?><a/>`, `<?xml${'\n'.repeat(5e6)}`, `<${'𐐷'.repeat(2e6)}`, `<?${'a'.repeat(5e6)}`]) {
+    assert.throws(() => parseXml(input), XmlError);
+  }
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('un fichero bancario completo y correcto sigue sin hallazgos', () => {
+  const party = (tag, name) => `<${tag}><Nm>${name}</Nm><PstlAdr><StrtNm>Calle Inventada</StrtNm><TwnNm>Villa</TwnNm><Ctry>ES</Ctry><AdrLine>Piso 1</AdrLine><AdrLine>Puerta 2</AdrLine></PstlAdr></${tag}>`;
+  const agent = (tag, bic) => `<${tag}><FinInstnId><${bic}>ZZZZESZZXXX</${bic}></FinInstnId></${tag}>`;
+  for (const version of ['pain.001.001.03', 'pain.001.001.09', 'pain.008.001.02', 'pain.008.001.08']) {
+    const dd = version.startsWith('pain.008');
+    const bic = /\.0(3|2)$/.test(version) ? 'BIC' : 'BICFI';
+    const own = dd ? 'Cdtr' : 'Dbtr';
+    const other = dd ? 'Dbtr' : 'Cdtr';
+    const xml = message({ version })
+      .replace('<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>\n<!-- generado -->')
+      .replace('<Document ', '<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:x x.xsd" ')
+      .replace('</GrpHdr>', '<InitgPty><Nm>Presentador Ficticio</Nm><Id><OrgId><Othr><Id>B00000000</Id></Othr></OrgId></Id></InitgPty></GrpHdr>')
+      .replace('<PmtInfId>L-1</PmtInfId>', '<PmtInfId>L-1</PmtInfId><PmtMtd>TRF</PmtMtd><BtchBookg>true</BtchBookg><PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl></PmtTpInf><ChrgBr>SLEV</ChrgBr>')
+      .replace(`<${own}><Nm>Ordenante Ficticio</Nm></${own}>`, party(own, 'Ordenante Ficticio') + agent(`${own}Agt`, bic))
+      .replace(`<${other}><Nm>`, `${agent(`${other}Agt`, bic)}<RmtInf><Ustrd>Cuota 1</Ustrd></RmtInf><${other}><Nm>`)
+      .replace(/\n/g, '\r\n\t');
+    const r = run(decodeXml(bytes(`\ufeff${xml}`)));
+    assert.deepEqual(r.findings, [], version);
+  }
 });
