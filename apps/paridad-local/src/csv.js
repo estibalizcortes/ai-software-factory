@@ -66,6 +66,7 @@
   function parseNumber(value) {
     let t = value.replace(/€/g, '').trim();
     if (t === '') return null;
+    if (t === '-') return 0; // cero en el formato «Contabilidad» de Excel
     // Los espacios solo valen como separador de millares: «18000 19000» no es un número.
     if (/^-?\d{1,3}([ \u00a0\u202f]\d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/[ \u00a0\u202f]/g, '');
     if (!/^-?\d[\d.,]*$/.test(t)) return NaN;

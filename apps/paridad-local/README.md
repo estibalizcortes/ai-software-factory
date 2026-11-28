@@ -1,0 +1,43 @@
+# Paridad Local
+
+Registro retributivo e indicadores de brecha de género para empresas en España, **calculados en tu navegador**. La nómina no sale del equipo.
+
+- Registro: media y mediana por sexo, anual y por hora, por grupo o puesto, por agrupación de igual valor y por concepto.
+- Los siete indicadores del informe de brecha.
+- Avisos del 5 % / 25 % según plantilla, con espacio para la justificación.
+- Respuesta imprimible a solicitudes de información retributiva, con su plazo.
+- Exportación CSV e informe en PDF desde el navegador.
+
+> Herramienta de apoyo, no asesoramiento jurídico. Referencia: Real Decreto-ley 39/2026 ([BOE-A-2026-24121](https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24121.pdf)), pendiente de convalidación a 28/11/2026. Lee las [decisiones de interpretación](docs/SPEC.md#decisiones-de-interpretación-revisar-con-asesoría-laboral).
+
+## Instalación
+No hay instalación: copia la carpeta y abre `index.html` con un navegador actualizado. No necesita servidor ni conexión.
+
+Probado automáticamente en Chromium. Firefox y Safari: sin probar.
+
+## Uso
+1. Pulsa **Probar con datos ficticios** para ver un ejemplo, o **Descargar plantilla CSV**.
+2. Exporta tu nómina a CSV con las columnas de la [especificación](docs/SPEC.md#formato-de-entrada). Sustituye nombres y DNI por códigos.
+3. Carga el fichero. Si hay un dato dudoso no se calcula nada y se indica dónde está.
+4. Revisa la plantilla de la empresa (determina umbrales y plazos), escribe las justificaciones e imprime.
+
+### Cómo se leen los números
+Formato español (`1.234,56`). Se admite `1,234.56` y el cero contable `-`. Una cifra como `1,760` o `37,500` se rechaza por ambigua: usa `1760` o `37,50`.
+
+### Limitaciones
+- Las justificaciones no se guardan: imprime o guarda el PDF antes de cerrar.
+- Sin importación XLSX, auditoría retributiva, valoración de puestos ni brecha ajustada.
+- Máximo 50 000 filas y 500 grupos.
+
+## Pruebas
+Requiere Node 22 o posterior.
+
+```bash
+npm test                                   # unitarias, sin dependencias
+npm install --no-save playwright@1.63.0 && npx playwright install chromium
+npm run e2e                                # recorrido en navegador
+```
+CI: [paridad-local.yml](../../.github/workflows/paridad-local.yml).
+
+## Licencia
+Todos los derechos reservados. Ver [LICENSE](../../LICENSE). Sin dependencias de terceros en la aplicación; Playwright (Apache-2.0) se usa solo para probar.

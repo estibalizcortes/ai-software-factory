@@ -20,7 +20,7 @@ const sample = () => payroll(
 test('números en formato español e inglés', () => {
   for (const [input, expected] of [
     ['1.234,56', 1234.56], ['1,234.56', 1234.56], ['1.234', 1234], ['1.234.567', 1234567], ['12,5', 12.5],
-    ['12.5', 12.5], ['1500.00', 1500], ['0.500', 0.5], ['0,500', 0.5], [' 2 000 € ', 2000], ['1\u00a0234,5', 1234.5], ['1,234,567', 1234567], ['-3', -3],
+    ['12.5', 12.5], ['1500.00', 1500], ['0.500', 0.5], ['0,500', 0.5], [' 2 000 € ', 2000], ['1\u00a0234,5', 1234.5], ['1,234,567', 1234567], ['-3', -3], [' -   € ', 0],
   ]) assert.equal(parseNumber(input), expected, input);
   assert.equal(parseNumber(''), null);
   for (const bad of ['abc', '1,2,3', '1.23.4', '12€x', '1e5', '1.2,3.4', '1,760', '30,000', '18000 19000', '18000\n500', '1 2']) assert.ok(Number.isNaN(parseNumber(bad)), bad);
@@ -212,7 +212,11 @@ test('CSV exportado: sin fórmulas inyectables y con coma decimal', () => {
   assert.equal(csvCell(-12.346), '-12,35'); // un número negativo no es una fórmula
   assert.equal(csvCell('a;"b"'), '"a;""b"""');
   assert.equal(csvCell(null), '');
-  assert.equal(csvCell('a,=1+1'), '"a,=1+1"'); // abierto con separador coma tampoco crea una celda fórmula
+  // Abierto con otro separador tampoco puede aparecer una celda fórmula.
+  assert.equal(csvCell('x,=1+1,z'), `"x,'=1+1,z"`);
+  assert.equal(csvCell('x; "=1'), `"x; ""'=1"`);
+  assert.equal(csvCell('x\t@a'), `"x\t'@a"`);
+  assert.equal(csvCell('Zona norte, 2'), '"Zona norte, 2"');
   assert.equal(csvCell('a\tb'), '"a\tb"');
   const csv = registerToCsv(analyze(payroll('a;mujer;=HYPERLINK("x");1;10;0;0')));
   assert.ok(csv.startsWith('﻿Agrupación;'));

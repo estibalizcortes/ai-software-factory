@@ -5,8 +5,10 @@
   function csvCell(value) {
     if (value === null || value === undefined) return '';
     if (typeof value === 'number') return Number.isFinite(value) ? String(Math.round(value * 100) / 100).replace('.', ',') : '';
-    // Un texto que empiece así puede ejecutarse como fórmula al abrir el CSV.
-    const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    // Un texto que empiece así puede ejecutarse como fórmula; también tras un separador,
+    // porque quien abra el CSV puede elegir otro y partir la celda.
+    let text = value.replace(/(^|[,;\t])(\s*"*)(?=[=+\-@])/g, "$1$2'");
+    if (/^[\t\r]/.test(text)) text = `'${text}`;
     return /[";,\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
