@@ -1,4 +1,4 @@
-// Lectura de CSV y validación de la nómina. Script clásico: funciona con file:// y con require() en Node.
+// Lectura de CSV y validación de la nómina (también la de las filas leídas de un .xlsx). Script clásico: funciona con file:// y con require() en Node.
 (function (root) {
   'use strict';
 
@@ -96,7 +96,7 @@
   const REQUIRED = ['id', 'sexo', 'grupo', 'horas', 'salario_base'];
   const IDENTIFYING = /^(nombre|apellidos?|nombre_y_apellidos|dni|nif|nie|email|correo|telefono|direccion|iban|nss)$/;
 
-  function readHeader(cells, errors) {
+  function readHeader({ line, cells }, errors) {
     const columns = [];
     const seen = new Set();
     cells.forEach((raw, index) => {
@@ -112,21 +112,21 @@
         const key = Object.hasOwn(HEADER_ALIASES, norm) ? HEADER_ALIASES[norm] : null;
         if (key) column = { key, type: key, label: name, index };
         else if (IDENTIFYING.test(norm)) {
-          errors.push({ line: 1, column: name, message: 'Columna con datos identificativos: elimínala. Usa solo un código seudónimo en «id».' });
+          errors.push({ line, column: name, message: 'Columna con datos identificativos: elimínala. Usa solo un código seudónimo en «id».' });
           return;
         }
       }
       if (!column) {
-        errors.push({ line: 1, column: name || `(columna ${index + 1} sin nombre)`, message: 'Columna no reconocida. Renómbrala como «complemento:Nombre» o «extrasalarial:Nombre», o elimínala.' });
+        errors.push({ line, column: name || `(columna ${index + 1} sin nombre)`, message: 'Columna no reconocida. Renómbrala como «complemento:Nombre» o «extrasalarial:Nombre», o elimínala.' });
       } else if (seen.has(column.key)) {
-        errors.push({ line: 1, column: name, message: 'Columna repetida.' });
+        errors.push({ line, column: name, message: 'Columna repetida.' });
       } else {
         seen.add(column.key);
         columns.push(column);
       }
     });
     for (const key of REQUIRED) {
-      if (!seen.has(key)) errors.push({ line: 1, column: key, message: 'Falta esta columna obligatoria.' });
+      if (!seen.has(key)) errors.push({ line, column: key, message: 'Falta esta columna obligatoria.' });
     }
     return columns;
   }
@@ -149,9 +149,9 @@
     return null;
   }
 
+  const failed = (errors) => ({ people: [], concepts: [], errors });
+
   function parsePayroll(text) {
-    const failed = (errors) => ({ people: [], concepts: [], errors });
-    const errors = [];
     const clean = text.replace(/^﻿/, '');
     let records;
     try {
@@ -159,16 +159,23 @@
     } catch (e) {
       return failed([{ line: 0, column: '', message: e.message }]);
     }
+    return validatePayroll(records);
+  }
+
+  // «records»: [{ line, cells, numbers? }]. «numbers» trae las celdas numéricas de un .xlsx, que no se reinterpretan.
+  function validatePayroll(records) {
+    const errors = [];
     if (records.length < 2) {
       return failed([{ line: 0, column: '', message: 'El fichero necesita una cabecera y al menos una fila de datos.' }]);
     }
     const [header, ...body] = records;
     if (body.length > MAX_ROWS) return failed([{ line: 0, column: '', message: 'El fichero supera las 50.000 filas.' }]);
-    const columns = readHeader(header.cells, errors);
+    const columns = readHeader(header, errors);
     if (errors.length) return failed(errors);
 
     const byKey = new Map(columns.map((c) => [c.key, c]));
     const cellOf = (record, key) => (byKey.has(key) ? (record.cells[byKey.get(key).index] || '').trim() : '');
+    const numberOf = (record, key) => record.numbers?.[byKey.get(key).index] ?? parseNumber(cellOf(record, key));
     const mMeans = resolveM(new Set(body.map((r) => normalize(cellOf(r, 'sexo')))));
     const money = columns.filter((c) => ['salario_base', 'pagas_extra', 'complemento', 'extrasalarial'].includes(c.type));
     const width = header.cells.length;
@@ -179,11 +186,11 @@
       const before = errors.length;
       const fail = (column, message) => errors.push({ line: record.line, column, message });
       if (record.cells.length < width || record.cells.slice(width).some((c) => c.trim() !== '')) {
-        fail('', `La fila tiene ${record.cells.length} campos y la cabecera ${width}.`);
+        fail('', record.numbers ? 'Hay datos en columnas sin cabecera.' : `La fila tiene ${record.cells.length} campos y la cabecera ${width}.`);
         continue;
       }
       if (record.cells.some((c) => /[\r\n]/.test(c))) {
-        fail('', 'Un campo contiene un salto de línea: revisa las comillas.');
+        fail('', record.numbers ? 'Una celda contiene un salto de línea: quítalo.' : 'Un campo contiene un salto de línea: revisa las comillas.');
         continue;
       }
       const id = cellOf(record, 'id');
@@ -200,13 +207,13 @@
       const value = cellOf(record, 'valor');
       if (byKey.has('valor') && !value) fail('valor', 'Falta la agrupación de igual valor (o elimina la columna).');
 
-      const hours = parseNumber(cellOf(record, 'horas'));
+      const hours = numberOf(record, 'horas');
       if (!(hours > 0) || !Number.isFinite(hours)) fail('horas', 'Las horas deben ser un número mayor que 0, sin separadores ambiguos como «1,760».');
 
       const amounts = {};
       for (const column of money) {
         const raw = cellOf(record, column.key);
-        const n = raw === '' && column.key !== 'salario_base' ? 0 : parseNumber(raw);
+        const n = raw === '' && column.key !== 'salario_base' ? 0 : numberOf(record, column.key);
         if (n === null || !Number.isFinite(n)) fail(column.label, 'Importe vacío, mal formado o ambiguo (como «1,760»).');
         else if (n < 0) fail(column.label, 'El importe no puede ser negativo.');
         else amounts[column.key] = n;
@@ -222,7 +229,7 @@
     return { people: errors.length ? [] : people, concepts, errors };
   }
 
-  const api = { decodeBytes, detectDelimiter, parseDelimited, parseNumber, parsePayroll };
+  const api = { decodeBytes, detectDelimiter, parseDelimited, parseNumber, parsePayroll, validatePayroll, MAX_ROWS };
   root.Paridad = Object.assign(root.Paridad || {}, api);
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

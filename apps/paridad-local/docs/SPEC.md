@@ -22,7 +22,22 @@ calculados **íntegramente en el navegador**. Referencia: Real Decreto-ley 39/20
 | CA12 | El contenido del CSV nunca se interpreta como HTML. |
 | CA13 | 10 000 filas se analizan en menos de 2 s. |
 
+### Importación de Excel (v0.2)
+
+| # | Criterio |
+|---|----------|
+| CA14 | Importa `.xlsx` (OOXML) además de CSV, detectando el tipo por el contenido, abriendo `index.html` desde disco y con la CSP intacta (descompresión con `DecompressionStream('deflate-raw')`, disponible en el navegador y en Node 22). |
+| CA15 | Lee la primera hoja visible y muestra su nombre; si hay otras hojas, avisa visiblemente de cuáles no se han leído. Las filas y columnas ocultas se incluyen y se avisa. Nunca se descarta un dato en silencio. |
+| CA16 | Las celdas numéricas se usan con su valor numérico, sin pasar por las reglas de texto en formato español (37.125 no es 37125; 1.76 y 1760 no son ambiguos). Las celdas de texto siguen las reglas del CSV. Los códigos numéricos de `id` y `grupo` se leen como texto fiel. |
+| CA17 | Bloquean el cálculo, indicando fila de Excel y columna: errores de celda (`#N/A`, `#DIV/0!`…), valores lógicos, fechas, fórmulas sin valor calculado guardado y celdas combinadas que afecten a los datos. |
+| CA18 | Admite cadenas compartidas y en línea, texto enriquecido (sin las guías fonéticas), referencias de celda omitidas, prefijos de espacio de nombres y entidades XML. |
+| CA19 | Ante ficheros hostiles: límites de tamaño de fichero, bytes descomprimidos (medidos mientras se descomprime, sin fiarse de la cabecera), entradas ZIP, filas (50 000), columnas y cadenas; una referencia como `XFD1048576` no reserva memoria; se rechaza `DOCTYPE`; `.xls` antiguo, libro cifrado, ZIP64 o ZIP corrupto dan un mensaje claro. El contenido nunca se interpreta como HTML. |
+| CA20 | 10 000 filas de `.xlsx` se analizan en menos de 2 s. |
+| CA21 | La importación es accesible y no desborda a 375 px; los errores, avisos y resultados anteriores se retiran igual que con CSV. |
+
 ## Formato de entrada
+
+CSV o libro `.xlsx`. En ambos, la primera fila con contenido es la cabecera.
 
 | Columna | Obligatoria | Contenido |
 |---------|-------------|-----------|
@@ -45,7 +60,32 @@ calculados **íntegramente en el navegador**. Referencia: Real Decreto-ley 39/20
 5. Los cuartiles se forman con la retribución total por hora en cuatro tramos de igual tamaño; los empates en la frontera se reparten en proporción a su composición por sexo, así el resultado no depende del orden del fichero.
 6. No se normaliza ni anualiza: la cifra anual es la realmente percibida; la comparación a jornada distinta es la cifra por hora.
 
+## Lectura de `.xlsx`
+
+Límites:
+
+| Qué | Máximo |
+|-----|--------|
+| Tamaño del fichero | 20 MB |
+| Partes que se descomprimen (suma) | 100 MB |
+| Archivos dentro del ZIP | 2 000 |
+| Filas de datos | 50 000 |
+| Columnas | 200 (hasta la GR) |
+| Cadenas compartidas | 500 000 |
+| Caracteres por celda | 1 000 |
+| Elementos XML retenidos a la vez, por parte | 500 000 |
+
+Decisiones:
+
+- Una fecha u hora bloquea en cualquier columna: en `id` o `grupo` se leería como un número de serie.
+- Si el libro pide recalcular al abrirse (`fullCalcOnLoad`), los valores de sus fórmulas no se aceptan: algunos programas guardan un 0 de relleno.
+- Los demás valores de fórmulas se usan tal como están guardados; no se recalcula nada.
+- Los códigos enteros se leen cifra a cifra. De los formatos de número solo se aplica el de ceros a la izquierda (`00000`); un código decimal se lee con punto (`1.1`), sin su formato.
+- Una celda combinada bloquea si toca las filas entre la cabecera y el último dato, dentro de las columnas de la cabecera.
+- Los mensajes muestran como máximo 50 errores; de las celdas problemáticas de un libro se recogen hasta 1 000.
+- No se admiten `.xls`, `.xlsb`, `.ods`, libros con contraseña ni ZIP64.
+
 ## Fuera de alcance (de momento)
 
-Importación XLSX, auditoría retributiva y valoración de puestos, brecha ajustada,
+Auditoría retributiva y valoración de puestos, brecha ajustada,
 envío a la Comisión, cuentas de usuario, otros países.

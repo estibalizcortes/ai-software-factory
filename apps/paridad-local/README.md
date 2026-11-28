@@ -17,17 +17,26 @@ Probado automáticamente en Chromium. Firefox y Safari: sin probar.
 
 ## Uso
 1. Pulsa **Probar con datos ficticios** para ver un ejemplo, o **Descargar plantilla CSV**.
-2. Exporta tu nómina a CSV con las columnas de la [especificación](docs/SPEC.md#formato-de-entrada). Sustituye nombres y DNI por códigos.
-3. Carga el fichero. Si hay un dato dudoso no se calcula nada y se indica dónde está.
+2. Prepara tu nómina en Excel (`.xlsx`) o CSV con las columnas de la [especificación](docs/SPEC.md#formato-de-entrada). Sustituye nombres y DNI por códigos.
+3. Carga el fichero. Si hay un dato dudoso no se calcula nada y se indica dónde está (línea del CSV o fila de Excel y columna).
 4. Revisa la plantilla de la empresa (determina umbrales y plazos), escribe las justificaciones e imprime.
 
+### Ficheros de Excel
+- Se lee **solo la primera hoja visible**; se muestra su nombre y se avisa de las demás.
+- Las filas (también las filtradas) y columnas ocultas **se incluyen** en el cálculo, con aviso.
+- Bloquean el cálculo: errores de celda, VERDADERO/FALSO, fechas u horas, fórmulas sin valor guardado y celdas combinadas en los datos.
+- Las fórmulas no se recalculan: se usa el último valor guardado. Si el libro usa cálculo manual, recalcula (F9) y guarda antes de cargarlo.
+
 ### Cómo se leen los números
-Formato español (`1.234,56`). Se admite `1,234.56` y el cero contable `-`. Una cifra como `1,760` o `37,500` se rechaza por ambigua: usa `1760` o `37,50`.
+Las celdas numéricas de Excel se usan con su valor exacto. En el CSV y en las celdas de texto: formato español (`1.234,56`). Se admite `1,234.56` y el cero contable `-`. Una cifra como `1,760` o `37,500` se rechaza por ambigua: usa `1760` o `37,50`.
 
 ### Limitaciones
 - Las justificaciones no se guardan: imprime o guarda el PDF antes de cerrar.
-- Sin importación XLSX, auditoría retributiva, valoración de puestos ni brecha ajustada.
-- Máximo 50 000 filas y 500 grupos.
+- Sin auditoría retributiva, valoración de puestos ni brecha ajustada.
+- Máximo 20 MB, 50 000 filas y 500 grupos; en `.xlsx`, además, [otros límites](docs/SPEC.md#lectura-de-xlsx).
+- No se admiten `.xls`, `.xlsb`, `.ods`, libros con contraseña ni ZIP64. El `.xlsx` necesita un navegador con `DecompressionStream`.
+- Un código con un formato de número distinto de ceros a la izquierda (`00000`) se lee sin ese formato.
+- Probado con ficheros de openpyxl, XlsxWriter y LibreOffice; **no con ficheros guardados por Microsoft Excel**.
 
 ## Pruebas
 Requiere Node 22 o posterior.
@@ -37,6 +46,7 @@ npm test                                   # unitarias, sin dependencias
 npm install --no-save playwright@1.63.0 && npx playwright install chromium
 npm run e2e                                # recorrido en navegador
 ```
+Los ficheros de `test/fixtures/` (datos inventados) se generaron con openpyxl 3.1.5, XlsxWriter 3.2.9 y LibreOffice 24.2.7 mediante [generar.py](test/fixtures/generar.py); las pruebas no necesitan esos programas.
 CI: [apps.yml](../../.github/workflows/apps.yml).
 
 ## Licencia

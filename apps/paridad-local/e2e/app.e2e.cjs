@@ -6,12 +6,16 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const { parsePayroll } = require('../src/csv.js');
+const { workbook } = require('../test/xlsx-build.js');
 
 const pageUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 const shots = process.env.E2E_OUTPUT; // opcional: carpeta para capturas y PDF
 
 const upload = (page, content, name = 'nomina.csv') =>
   page.setInputFiles('#fichero', { name, mimeType: 'text/csv', buffer: Buffer.from(content) });
+const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', name));
+// La lectura de un .xlsx es asíncrona: se espera a que aparezca el texto.
+const shows = (page, selector, pattern) => page.locator(selector).filter({ hasText: pattern }).waitFor();
 const text = (page, selector) => page.locator(selector).innerText();
 async function downloaded(page, selector) {
   const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)]);
@@ -150,6 +154,107 @@ async function downloaded(page, selector) {
   await page.locator('#resultados').waitFor();
   assert.match(await text(page, '#indicadores'), /Almacén/);
   ok('lee un CSV en Windows-1252');
+
+  const columns = ['id', 'sexo', 'grupo', 'horas', 'salario_base'];
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await upload(page, fixture('openpyxl.xlsx'), 'nomina.xlsx');
+  await shows(page, '#estado', '4 personas');
+  assert.match(await text(page, '#lectura'), /Hoja leída: «Nómina 2025»/);
+  assert.match(await text(page, '#lectura'), /«Notas» \(oculta\), «Resumen»/);
+  assert.match(await text(page, '#lectura'), /filas ocultas.*4/);
+  assert.match(await text(page, '#lectura'), /columnas ocultas.*G/);
+  assert.equal(await page.locator('#lectura').getAttribute('role'), 'status');
+  assert.equal(await page.locator('#lectura ul').isVisible(), true);
+  assert.equal(await text(page, '#errores'), '');
+  assert.match(await text(page, '#indicadores'), /I\+D & <Calidad>/);
+  await page.fill('#persona', '00042');
+  await page.click('#solicitud button');
+  assert.match(await text(page, '#respuesta'), /37,13/);
+  if (shots) await page.screenshot({ path: path.join(shots, 'xlsx.png') });
+  await upload(page, fixture('libreoffice.xlsx'), 'sin-extension');
+  await shows(page, '#estado', '2 personas');
+  assert.match(await text(page, '#lectura'), /«Datos»[\s\S]*«Otra»/);
+  assert.equal(await text(page, '#respuesta'), '');
+  ok('abre .xlsx de openpyxl y LibreOffice por su contenido, con la hoja leída y sus avisos');
+
+  await upload(page, fixture('libreoffice-bloqueos.xlsx'), 'errores.xlsx');
+  await shows(page, '#errores', 'No se ha calculado nada');
+  assert.match(await text(page, '#errores'), /Fila 2, columna D \(«horas»\): La celda contiene el error «#DIV\/0!»/);
+  assert.match(await text(page, '#errores'), /Fila 5, columna C \(«grupo»\): Celdas combinadas/);
+  assert.match(await text(page, '#lectura'), /«Datos»/);
+  assert.equal(await page.locator('#resultados').isVisible(), false);
+  assert.equal(await page.locator('table').count(), 0);
+  await upload(page, workbook({ rows: [columns, [1, 'mujer', 'A', 0, 10]] }), 'horas.xlsx');
+  await shows(page, '#errores', 'Fila 2, horas');
+  const bomb = workbook({ rows: [columns], parts: { 'xl/worksheets/sheet1.xml': { data: Buffer.alloc(101 * 1024 * 1024, 32), unpacked: 10 } } });
+  for (const [content, expected] of [
+    [fixture('libreoffice.xls'), 'antiguo'],
+    [fixture('libreoffice-cifrado.xlsx'), 'contraseña'],
+    [fixture('openpyxl.xlsx').subarray(0, 3000), 'dañado'],
+    [workbook({ rows: [columns], parts: { 'xl/worksheets/sheet1.xml': { data: '<a/>', crc: 1 } } }), 'dañado'],
+    [bomb, '100 MB'],
+    [Buffer.alloc(20 * 1024 * 1024 + 1), '20 MB'],
+  ]) {
+    await upload(page, content, 'malo.xlsx');
+    await shows(page, '#errores', expected);
+    assert.equal(await text(page, '#lectura'), '');
+    assert.equal(await page.locator('#errores li').count(), 1);
+  }
+  await upload(page, `${columns.join(';')}\na;mujer;A;1;10\nb;hombre;A;1;20\n`);
+  await shows(page, '#estado', '2 personas');
+  assert.equal(await text(page, '#errores') + await text(page, '#lectura'), '');
+  ok('los .xlsx erróneos u hostiles indican el problema y retiran resultados y avisos anteriores');
+
+  const hostile = '<img src=x onerror=window.__xss=1>';
+  const escaped = hostile.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const long = 'x'.repeat(300);
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  await page.setViewportSize({ width: 375, height: 800 });
+  await upload(page, workbook({
+    rows: [columns, [1, 'mujer', hostile, 1, 10], [2, 'hombre', 'B', 1, 20]],
+    parts: { 'xl/workbook.xml': `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="${escaped}" sheetId="1" r:id="rId1"/><sheet name="${long}" sheetId="2" r:id="rId9"/></sheets></workbook>` },
+  }), 'hostil.xlsx');
+  await shows(page, '#estado', '2 personas');
+  assert.match(await text(page, '#lectura'), /<img src=x/);
+  assert.match(await text(page, '#indicadores'), /<img src=x/);
+  assert.equal(await page.locator('main img').count(), 0);
+  assert.equal(await page.evaluate(() => window.__xss), undefined);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 375);
+  if (shots) await page.screenshot({ path: path.join(shots, 'xlsx-movil.png') });
+  await upload(page, workbook({ rows: [[...columns, long], [1, 'mujer', 'A', 1, 10, 1]] }), 'ancho.xlsx');
+  await shows(page, '#errores', 'no reconocida');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 375);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  ok('el .xlsx se muestra como texto y no desborda a 375 px');
+
+  await upload(page, fixture('openpyxl.xlsx'), 'nomina.xlsx');
+  await shows(page, '#estado', '4 personas');
+  await page.click('#borrar');
+  assert.equal(await page.locator('#resultados').isVisible(), false);
+  assert.equal(await text(page, '#lectura'), '');
+  // Mientras se descomprime, el usuario pide el ejemplo: la lectura atrasada no lo pisa.
+  await page.evaluate(async (base64) => {
+    const input = document.getElementById('fichero');
+    const files = new DataTransfer();
+    files.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'lento.xlsx'));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+    document.getElementById('ejemplo').click();
+    await globalThis.Paridad.parseFile(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }, fixture('openpyxl.xlsx').toString('base64'));
+  assert.match(await text(page, '#estado'), /124 personas/);
+  assert.equal(await text(page, '#lectura'), '');
+  ok('borrar retira los avisos y una lectura atrasada no pisa la acción posterior');
+
+  const large = workbook({ rows: [columns, ...Array.from({ length: 10000 }, (_, i) => [`p${i}`, i % 2 ? 'mujer' : 'hombre', `G${i % 30}`, 1760, 20000.5 + i])] });
+  const started = Date.now();
+  await upload(page, large, 'grande.xlsx');
+  await shows(page, '#estado', '10000 personas');
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed < 2000, `${elapsed} ms`);
+  ok(`10 000 filas de .xlsx leídas y mostradas en ${elapsed} ms`);
 
   assert.deepEqual(requests.filter((u) => !/^(file|blob|data):/.test(u)), []);
   assert.deepEqual(problems, []);

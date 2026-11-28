@@ -167,7 +167,7 @@
     analysis = null;
     justifications.clear();
     $('resultados').hidden = true;
-    for (const id of ['cifras', 'obligaciones', 'avisos', 'indicadores', 'tablas-registro', 'agrupacion', 'personas', 'respuesta', 'portada', 'errores']) {
+    for (const id of ['cifras', 'obligaciones', 'avisos', 'indicadores', 'tablas-registro', 'agrupacion', 'personas', 'respuesta', 'portada', 'errores', 'lectura']) {
       $(id).replaceChildren();
     }
     for (const id of ['empresa', 'anio', 'plantilla-total', 'consulta', 'persona', 'fecha-solicitud']) $(id).value = '';
@@ -177,17 +177,23 @@
   const hasUnsaved = () => [...justifications.values()].some((v) => v.trim());
   const mayDiscard = () => !hasUnsaved() || confirm('Se perderán las justificaciones escritas. ¿Continuar?');
 
-  function showErrors(errors) {
+  function showErrors(errors, unit = 'Línea') {
     const shown = errors.slice(0, 50).map((e) => el('li', {},
-      `${e.line ? `Línea ${e.line}` : 'Fichero'}${e.column ? `, ${e.column}` : ''}: ${e.message}`));
+      `${e.line ? `${unit} ${e.line}` : 'Fichero'}${e.column ? `, ${e.column}` : ''}: ${e.message}`));
     if (errors.length > shown.length) shown.push(el('li', {}, `… y ${errors.length - shown.length} errores más.`));
     $('errores').replaceChildren(el('p', {}, el('strong', {}, 'No se ha calculado nada. Corrige el fichero:')), el('ul', {}, ...shown));
   }
 
-  function load(text) {
+  // Solo los .xlsx traen hoja: se dice cuál se ha leído y qué conviene revisar.
+  function showSheet({ sheet, warnings }) {
+    $('lectura').replaceChildren(el('p', {}, `Hoja leída: «${sheet}».`),
+      ...(warnings.length ? [el('ul', { class: 'warning' }, ...warnings.map((w) => el('li', {}, w)))] : []));
+  }
+
+  function load(parsed) {
     clear();
-    const parsed = P.parsePayroll(text);
-    if (parsed.errors.length) return showErrors(parsed.errors);
+    if (parsed.sheet !== undefined) showSheet(parsed);
+    if (parsed.errors.length) return showErrors(parsed.errors, parsed.sheet === undefined ? 'Línea' : 'Fila');
     data = parsed;
     $('anio').value = new Date().getFullYear() - 1;
     $('plantilla-total').value = data.people.length;
@@ -243,14 +249,14 @@
     event.target.value = '';
     if (!file || !mayDiscard()) return;
     const mine = ++loadId;
-    if (file.size > MAX_BYTES) {
-      clear();
-      return showErrors([{ line: 0, column: '', message: 'El fichero supera los 20 MB.' }]);
-    }
+    clear();
+    if (file.size > MAX_BYTES) return showErrors([{ line: 0, column: '', message: 'El fichero supera los 20 MB.' }]);
+    $('estado').textContent = 'Leyendo el fichero…';
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (mine === loadId) load(P.decodeBytes(bytes));
+      const parsed = await P.parseFile(new Uint8Array(await file.arrayBuffer()));
+      if (mine === loadId) load(parsed);
     } catch (error) {
+      if (mine !== loadId) return;
       clear();
       showErrors([{ line: 0, column: '', message: `No se ha podido leer el fichero (${error.message}).` }]);
     }
@@ -258,7 +264,7 @@
   $('ejemplo').addEventListener('click', () => {
     if (!mayDiscard()) return;
     loadId++;
-    load(P.sampleCsv());
+    load(P.parsePayroll(P.sampleCsv()));
     $('empresa').value = 'Empresa de ejemplo (ficticia)';
     renderCover();
   });

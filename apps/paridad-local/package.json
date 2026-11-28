@@ -1,12 +1,12 @@
 {
   "name": "paridad-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "Registro retributivo e indicadores de brecha de género calculados en el navegador",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test --experimental-test-coverage",
+    "test": "node --test --experimental-test-coverage \"test/*.test.js\"",
     "e2e": "node e2e/app.e2e.cjs"
   }
 }

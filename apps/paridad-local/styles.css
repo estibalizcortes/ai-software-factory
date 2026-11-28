@@ -37,6 +37,8 @@ input, select, textarea { border: 1px solid #7b8794; padding: .5rem; background:
 button { min-height: 2.75rem; padding: .5rem 1rem; border: 2px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
 button.secondary { background: var(--paper); color: var(--accent); }
 #errores:not(:empty), .error, .warning { border-left: .35rem solid var(--danger); background: #fdf0f0; padding: .5rem 1rem; }
+#estado, #lectura, #errores { overflow-wrap: anywhere; } /* nombres de hoja y columna vienen del fichero */
+ul.warning { padding-left: 2rem; }
 .warning { border-color: #92400e; background: #fff7e6; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
 .stat { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem 1rem; }

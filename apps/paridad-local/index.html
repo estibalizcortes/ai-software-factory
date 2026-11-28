@@ -19,10 +19,10 @@
   <main id="contenido">
     <section class="intro no-print" aria-labelledby="t-carga">
       <h1 id="t-carga">Registro retributivo y brecha de género</h1>
-      <p>Carga un CSV de nómina con códigos en lugar de nombres. Se calculan el registro, los siete indicadores del informe de brecha y los avisos de justificación según el Real Decreto-ley 39/2026.</p>
+      <p>Carga un CSV o un libro de Excel (.xlsx) de nómina con códigos en lugar de nombres. Se calculan el registro, los siete indicadores del informe de brecha y los avisos de justificación según el Real Decreto-ley 39/2026.</p>
       <div class="actions">
-        <label class="file">Fichero CSV de nómina
-          <input type="file" id="fichero" accept=".csv,.txt,.tsv,text/csv">
+        <label class="file">Fichero de nómina (CSV o .xlsx)
+          <input type="file" id="fichero" accept=".csv,.txt,.tsv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         </label>
         <button type="button" id="ejemplo">Probar con datos ficticios</button>
         <button type="button" id="plantilla" class="secondary">Descargar plantilla CSV</button>
@@ -40,6 +40,7 @@
         </ul>
       </details>
       <p id="estado" role="status"></p>
+      <div id="lectura" role="status"></div>
       <div id="errores" role="alert"></div>
     </section>
 
@@ -117,6 +118,8 @@
   </main>
 
   <script src="src/csv.js"></script>
+  <script src="src/xml.js"></script>
+  <script src="src/xlsx.js"></script>
   <script src="src/stats.js"></script>
   <script src="src/export.js"></script>
   <script src="src/sample.js"></script>
