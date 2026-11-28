@@ -42,7 +42,7 @@ La competencia gratuita y de bajo coste es real: el producto no puede venderse c
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
-| El Congreso no convalida el RDL (plazo de 30 días) o lo tramita con cambios | Seguirlo antes de vender; la obligación de registro es anterior (RD 902/2020) |
+| Cambios normativos posteriores a la convalidación del 26/11/2026 ([prensa](https://noticiasobreras.es/2026/11/aval-unanime-a-las-mejoras-salariales-y-los-nuevos-derechos-laborales-en-la-diputacion-permanente/); BOE del acuerdo sin verificar) | Confirmarlo en el BOE antes de vender; la obligación de registro es anterior (RD 902/2020) |
 | El Ministerio publica una herramienta gratuita actualizada | Centrarse en gestorías: lote, comparativas, flujo de solicitudes |
 | Error de interpretación del cálculo | Decisiones documentadas, pruebas, revisión por laboralista |
 | Repositorio público: cualquiera puede leer el código (la licencia no lo impide técnicamente) | Valor en actualizaciones, soporte y marca; decidir si el repositorio debe seguir público antes de vender |
@@ -61,4 +61,4 @@ La competencia gratuita y de bajo coste es real: el producto no puede venderse c
 - **Verificación pendiente:** los arts. 5, 6, 10, 11 y las transitorias se cotejaron mediante lectura automatizada del PDF del BOE; falta revisión humana.
 
 ## Antes de vender
-Revisión laboralista · convalidación del RDL · búsqueda de marca · condiciones y facturación · canal de entrega · prueba en Firefox, Safari y Excel real.
+Revisión laboralista · publicación en el BOE del acuerdo de convalidación · búsqueda de marca · condiciones y facturación · canal de entrega · prueba en Firefox, Safari y Excel real.

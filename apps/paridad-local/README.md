@@ -8,7 +8,7 @@ Registro retributivo e indicadores de brecha de género para empresas en España
 - Respuesta imprimible a solicitudes de información retributiva, con su plazo.
 - Exportación CSV e informe en PDF desde el navegador.
 
-> Herramienta de apoyo, no asesoramiento jurídico. Referencia: Real Decreto-ley 39/2026 ([BOE-A-2026-24121](https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24121.pdf)), pendiente de convalidación a 28/11/2026. Lee las [decisiones de interpretación](docs/SPEC.md#decisiones-de-interpretación-revisar-con-asesoría-laboral).
+> Herramienta de apoyo, no asesoramiento jurídico. Referencia: Real Decreto-ley 39/2026 ([BOE-A-2026-24121](https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24121.pdf)), convalidado el 26/11/2026 por la Diputación Permanente del Congreso según la prensa ([Noticias Obreras](https://noticiasobreras.es/2026/11/aval-unanime-a-las-mejoras-salariales-y-los-nuevos-derechos-laborales-en-la-diputacion-permanente/)); publicación del acuerdo en el BOE sin verificar a 28/11/2026. Lee las [decisiones de interpretación](docs/SPEC.md#decisiones-de-interpretación-revisar-con-asesoría-laboral).
 
 ## Instalación
 No hay instalación: copia la carpeta y abre `index.html` con un navegador actualizado. No necesita servidor ni conexión.
