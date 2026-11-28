@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paridad Local · Registro retributivo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top no-print">
+    <p class="brand">Paridad Local</p>
+    <p class="privacy">Tus datos no salen de este equipo: sin envíos ni almacenamiento.</p>
+  </header>
+
+  <main id="contenido">
+    <section class="intro no-print" aria-labelledby="t-carga">
+      <h1 id="t-carga">Registro retributivo y brecha de género</h1>
+      <p>Carga un CSV de nómina con códigos en lugar de nombres. Se calculan el registro, los siete indicadores del informe de brecha y los avisos de justificación según el Real Decreto-ley 39/2026.</p>
+      <div class="actions">
+        <label class="file">Fichero CSV de nómina
+          <input type="file" id="fichero" accept=".csv,.txt,.tsv,text/csv">
+        </label>
+        <button type="button" id="ejemplo">Probar con datos ficticios</button>
+        <button type="button" id="plantilla" class="secondary">Descargar plantilla CSV</button>
+      </div>
+      <details>
+        <summary>Qué columnas necesita el fichero</summary>
+        <ul>
+          <li><code>id</code>: código único, sin nombre ni DNI.</li>
+          <li><code>sexo</code>: <code>mujer</code> u <code>hombre</code>.</li>
+          <li><code>grupo</code>: grupo, categoría, nivel o puesto.</li>
+          <li><code>valor</code> (opcional): agrupación de trabajos de igual valor.</li>
+          <li><code>horas</code>: horas trabajadas en el año de referencia.</li>
+          <li><code>salario_base</code> y, si procede, <code>pagas_extra</code>: importes realmente percibidos.</li>
+          <li>Una columna por cada <code>complemento:Nombre</code> y <code>extrasalarial:Nombre</code>.</li>
+        </ul>
+      </details>
+      <p id="estado" role="status"></p>
+      <div id="errores" role="alert"></div>
+    </section>
+
+    <div id="resultados" hidden>
+      <section class="card no-print" aria-labelledby="t-datos">
+        <h2 id="t-datos">Datos del informe</h2>
+        <div class="fields">
+          <label>Empresa <input type="text" id="empresa" autocomplete="organization"></label>
+          <label>Año de referencia <input type="number" id="anio" min="2000" max="2100"></label>
+          <label>Plantilla de la empresa <input type="number" id="plantilla-total" min="1" step="1" aria-describedby="ayuda-plantilla"></label>
+          <label>Consulta a la representación legal <input type="date" id="consulta"></label>
+        </div>
+        <p id="ayuda-plantilla" class="hint">La plantilla determina umbrales y plazos. Por defecto, el número de filas del fichero.</p>
+        <div class="actions">
+          <button type="button" id="imprimir">Imprimir o guardar en PDF</button>
+          <button type="button" id="exportar" class="secondary">Exportar registro (CSV)</button>
+          <button type="button" id="borrar" class="secondary">Borrar datos</button>
+        </div>
+        <nav aria-label="Apartados">
+          <a href="#resumen">Resumen</a>
+          <a href="#informe">Indicadores</a>
+          <a href="#registro">Registro</a>
+          <a href="#solicitudes">Solicitudes</a>
+          <a href="#metodo">Método</a>
+        </nav>
+      </section>
+
+      <div id="documento">
+        <div class="print-only" id="portada"></div>
+        <section id="resumen" aria-labelledby="t-resumen">
+          <h2 id="t-resumen">Resumen</h2>
+          <div id="cifras" class="stats"></div>
+          <h3>Obligaciones según la plantilla</h3>
+          <ul id="obligaciones"></ul>
+          <h3>Diferencias que requieren atención</h3>
+          <div id="avisos"></div>
+        </section>
+        <section id="informe" aria-labelledby="t-informe">
+          <h2 id="t-informe">Indicadores del informe de brecha</h2>
+          <p class="hint">Brecha = (media de hombres − media de mujeres) / media de hombres. Positiva: los hombres perciben más.</p>
+          <div id="indicadores"></div>
+        </section>
+        <section id="registro" aria-labelledby="t-registro">
+          <h2 id="t-registro">Registro retributivo</h2>
+          <label class="no-print">Ver agrupación <select id="agrupacion"></select></label>
+          <div id="tablas-registro"></div>
+        </section>
+        <section id="metodo" aria-labelledby="t-metodo">
+          <h2 id="t-metodo">Método y advertencias</h2>
+          <ul>
+            <li>Importes realmente percibidos, sin normalizar ni anualizar. La cifra por hora divide cada importe entre las horas de cada persona.</li>
+            <li>El total incluye a toda la plantilla del fichero; cada concepto se promedia solo entre quienes lo perciben (importe mayor que cero).</li>
+            <li>Complementos son las columnas <code>complemento:</code>. Pagas extraordinarias y percepciones extrasalariales cuentan en el total.</li>
+            <li>Los avisos comparan medias como (mayor − menor) / menor, criterio prudente. Por agrupación son una revisión recomendada.</li>
+            <li>Cuartiles de igual tamaño sobre la retribución total por hora; los empates se reparten según su composición.</li>
+            <li>En agrupaciones muy pequeñas las medias pueden identificar a personas: limita el acceso a este documento.</li>
+            <li>Consulta a la representación legal con al menos diez días de antelación y conserva el registro cuatro años.</li>
+            <li><strong>Herramienta de apoyo, no asesoramiento jurídico.</strong> El Real Decreto-ley 39/2026 (BOE-A-2026-24121) estaba pendiente de convalidación a 28/11/2026. Contrasta resultados y plazos con el texto vigente y tu asesoría laboral.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section id="solicitudes" class="card" aria-labelledby="t-solicitudes">
+        <h2 id="t-solicitudes">Solicitudes de información retributiva</h2>
+        <form id="solicitud" class="fields no-print">
+          <label>Código de la persona <input id="persona" list="personas" required autocomplete="off"></label>
+          <label>Fecha de la solicitud <input type="date" id="fecha-solicitud" required></label>
+          <button type="submit">Preparar respuesta</button>
+        </form>
+        <datalist id="personas"></datalist>
+        <div id="respuesta" aria-live="polite"></div>
+      </section>
+    </div>
+    <noscript><p>Esta herramienta necesita JavaScript.</p></noscript>
+  </main>
+
+  <script src="src/csv.js"></script>
+  <script src="src/stats.js"></script>
+  <script src="src/export.js"></script>
+  <script src="src/sample.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+// Interfaz. Todo el contenido del fichero se inserta como texto (nunca como HTML).
+(function () {
+  'use strict';
+  const P = globalThis.Paridad;
+  const $ = (id) => document.getElementById(id);
+  const MAX_BYTES = 20 * 1024 * 1024;
+
+  let data = null;
+  let analysis = null;
+  let loadId = 0;
+  const justifications = new Map();
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    node.append(...children.filter((c) => c !== null && c !== undefined));
+    return node;
+  }
+
+  const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
+  const decimals = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (v) => (v === null ? '—' : euros.format(v));
+  // El redondeo flotante puede dar -0,0000001, que se mostraría como «-0,00 %».
+  const percent = (v) => (v === null ? 'No calculable'
+    : Number.isFinite(v) ? `${decimals.format(Math.abs(v) < 0.005 ? 0 : v)} %` : '∞');
+  const date = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+  const today = () => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  };
+  const plural = (s) => (s === 'mujer' ? 'mujeres' : 'hombres');
+
+  function table(caption, head, bodies) {
+    const rows = (list) => list.map(([first, ...rest]) =>
+      el('tr', {}, el('th', { scope: 'row' }, first), ...rest.map((c) => el('td', {}, c))));
+    const node = el('table', {},
+      el('caption', {}, caption),
+      el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col' }, h)))),
+      ...bodies.map(({ title, rows: list }) => el('tbody', {},
+        title ? el('tr', { class: 'group' }, el('th', { colspan: head.length, scope: 'rowgroup' }, title)) : null,
+        ...rows(list))));
+    return el('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': caption }, node);
+  }
+
+  function renderSummary() {
+    const { company, indicators, headcount, threshold, report } = analysis;
+    const stat = (label, value, note) => el('div', { class: 'stat' },
+      el('p', { class: 'stat-label' }, label), el('p', { class: 'stat-value' }, value), el('p', { class: 'hint' }, note));
+    $('cifras').replaceChildren(
+      stat('Personas en el fichero', String(analysis.rowCount), `${company.people.mujer} mujeres · ${company.people.hombre} hombres`),
+      stat('Brecha media anual', percent(indicators.gapMean.annual), `Por hora: ${percent(indicators.gapMean.hourly)}`),
+      stat('Brecha mediana anual', percent(indicators.gapMedian.annual), `Por hora: ${percent(indicators.gapMedian.hourly)}`),
+      stat('Umbral de justificación', threshold === null ? 'Sin umbral' : `${threshold} %`, `Plantilla: ${headcount}`),
+    );
+
+    const items = ['Llevar el registro retributivo de toda la plantilla, incluida la dirección.'];
+    items.push(threshold === null
+      ? 'Con menos de 50 personas no se aplica el umbral de justificación en el registro.'
+      : `Justificar en el registro las diferencias de medias del ${threshold} % o más.`);
+    items.push(report.required
+      ? `Informe de brecha ${report.every}; el primero, antes del ${date(report.first)}.`
+      : 'Con menos de 50 personas no hay informe de brecha periódico.');
+    if (headcount !== analysis.rowCount) {
+      items.push(`Atención: la plantilla declarada (${headcount}) no coincide con las filas del fichero (${analysis.rowCount}).`);
+    }
+    $('obligaciones').replaceChildren(...items.map((t) => el('li', {}, t)));
+
+    if (!analysis.flags.length) {
+      $('avisos').replaceChildren(el('p', {}, threshold === null
+        ? 'No se evalúan umbrales con esta plantilla.'
+        : 'Ninguna diferencia de medias alcanza el umbral.'));
+      return;
+    }
+    $('avisos').replaceChildren(...analysis.flags.map((f) => {
+      const where = f.legal ? 'Toda la plantilla' : `${P.DIMENSIONS[f.dimension]}: ${f.group}`;
+      const text = el('textarea', { rows: '3' });
+      text.value = justifications.get(f.id) || '';
+      const mirror = el('p', { class: 'print-only' }, text.value || 'Sin justificación registrada.');
+      text.addEventListener('input', () => {
+        justifications.set(f.id, text.value);
+        mirror.textContent = text.value || 'Sin justificación registrada.';
+      });
+      return el('article', { class: f.legal ? 'flag legal' : 'flag' },
+        el('h4', {}, `${where} · ${f.basis === 'annual' ? 'cómputo anual' : 'por hora'}`),
+        el('p', {}, el('strong', {}, f.legal ? 'Requiere justificación. ' : 'Revisión recomendada. '),
+          `La media de ${plural(f.higher)} supera a la otra en un ${percent(f.pct)}.`),
+        el('label', {}, 'Justificación con criterios objetivos no relacionados con el sexo', text),
+        mirror);
+    }));
+  }
+
+  function renderIndicators() {
+    const i = analysis.indicators;
+    const pair = (v) => [percent(v.annual), percent(v.hourly)];
+    const main = table('Brechas globales', ['Indicador', 'Anual', 'Por hora'], [{ rows: [
+      ['a) Brecha media', ...pair(i.gapMean)],
+      ['b) Brecha media en complementos', ...pair(i.complementGapMean)],
+      ['c) Brecha mediana', ...pair(i.gapMedian)],
+      ['d) Brecha mediana en complementos', ...pair(i.complementGapMedian)],
+    ] }]);
+    const receiving = table('e) Personas que perciben complementos', ['Sexo', 'Proporción'], [{ rows: [
+      ['Mujeres', percent(i.receivingComplements.mujer)],
+      ['Hombres', percent(i.receivingComplements.hombre)],
+    ] }]);
+    const names = ['1.er cuartil (menor)', '2.º cuartil', '3.er cuartil', '4.º cuartil (mayor)'];
+    const quartiles = table('f) Distribución por cuartiles de retribución por hora', ['Cuartil', 'Mujeres', 'Hombres', 'Reparto'],
+      [{ rows: i.quartiles.map((q, n) => {
+        const bar = el('div', { class: 'bar', 'aria-hidden': 'true' }, el('span', {}));
+        bar.firstChild.style.width = `${q.pctMujer || 0}%`;
+        return [names[n], percent(q.pctMujer), percent(q.pctHombre), bar];
+      }) }]);
+    const categories = table(
+      `g) Brecha por ${analysis.values.length ? 'agrupación de igual valor' : 'grupo o puesto'} y concepto`,
+      ['Concepto', 'Media anual', 'Media por hora'],
+      i.categories.map((s) => ({
+        title: `${s.group} (${s.people.mujer} mujeres, ${s.people.hombre} hombres)`,
+        rows: s.rows.map((r) => [r.label, percent(r.annual.gapMean), percent(r.hourly.gapMean)]),
+      })));
+    $('indicadores').replaceChildren(main, receiving, quartiles, categories);
+  }
+
+  function renderRegister() {
+    const sections = [analysis.company, ...analysis.groups, ...analysis.values];
+    const label = (s) => (s.dimension === 'empresa' ? s.group : `${P.DIMENSIONS[s.dimension]}: ${s.group}`);
+    const select = $('agrupacion');
+    const previous = Number(select.value) || 0;
+    select.replaceChildren(...sections.map((s, n) => el('option', { value: n }, label(s))));
+    select.value = previous < sections.length ? previous : 0;
+    $('tablas-registro').replaceChildren(...sections.map((s) => table(
+      label(s),
+      ['Concepto', 'Mujeres (n)', 'Media mujeres', 'Mediana mujeres', 'Hombres (n)', 'Media hombres', 'Mediana hombres', 'Brecha media', 'Brecha mediana'],
+      [['annual', 'Cómputo anual'], ['hourly', 'Por hora']].map(([basis, title]) => ({
+        title,
+        rows: s.rows.map((r) => {
+          const c = r[basis];
+          return [r.label, String(c.mujer.n), money(c.mujer.mean), money(c.mujer.median), String(c.hombre.n),
+            money(c.hombre.mean), money(c.hombre.median), percent(c.gapMean), percent(c.gapMedian)];
+        }),
+      })))));
+    showSelectedSection();
+  }
+
+  function showSelectedSection() {
+    [...$('tablas-registro').children].forEach((node, n) => node.classList.toggle('off-screen', n !== Number($('agrupacion').value)));
+  }
+
+  function renderCover() {
+    $('portada').replaceChildren(
+      el('h1', {}, `Registro retributivo${$('empresa').value ? ` · ${$('empresa').value}` : ''}`),
+      el('p', {}, `Año de referencia: ${$('anio').value || '—'} · Generado el ${date(today())}`),
+      el('p', {}, `Consulta a la representación legal: ${date($('consulta').value)}`));
+  }
+
+  function render() {
+    const headcount = Math.floor(Number($('plantilla-total').value));
+    analysis = P.analyze(data, { headcount: headcount > 0 ? headcount : undefined });
+    renderSummary();
+    renderIndicators();
+    renderRegister();
+    renderCover();
+  }
+
+  function clear() {
+    data = null;
+    analysis = null;
+    justifications.clear();
+    $('resultados').hidden = true;
+    for (const id of ['cifras', 'obligaciones', 'avisos', 'indicadores', 'tablas-registro', 'agrupacion', 'personas', 'respuesta', 'portada', 'errores']) {
+      $(id).replaceChildren();
+    }
+    for (const id of ['empresa', 'anio', 'plantilla-total', 'consulta', 'persona', 'fecha-solicitud']) $(id).value = '';
+    $('estado').textContent = '';
+  }
+
+  const hasUnsaved = () => [...justifications.values()].some((v) => v.trim());
+  const mayDiscard = () => !hasUnsaved() || confirm('Se perderán las justificaciones escritas. ¿Continuar?');
+
+  function showErrors(errors) {
+    const shown = errors.slice(0, 50).map((e) => el('li', {},
+      `${e.line ? `Línea ${e.line}` : 'Fichero'}${e.column ? `, ${e.column}` : ''}: ${e.message}`));
+    if (errors.length > shown.length) shown.push(el('li', {}, `… y ${errors.length - shown.length} errores más.`));
+    $('errores').replaceChildren(el('p', {}, el('strong', {}, 'No se ha calculado nada. Corrige el fichero:')), el('ul', {}, ...shown));
+  }
+
+  function load(text) {
+    clear();
+    const parsed = P.parsePayroll(text);
+    if (parsed.errors.length) return showErrors(parsed.errors);
+    data = parsed;
+    $('anio').value = new Date().getFullYear() - 1;
+    $('plantilla-total').value = data.people.length;
+    $('fecha-solicitud').value = today();
+    $('personas').replaceChildren(...data.people.map((p) => el('option', { value: p.id })));
+    $('resultados').hidden = false;
+    render();
+    $('estado').textContent = `Fichero analizado: ${data.people.length} personas.`;
+  }
+
+  function download(name, content) {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+    el('a', { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderResponse(event) {
+    event.preventDefault();
+    const id = $('persona').value.trim();
+    const requested = $('fecha-solicitud').value;
+    const r = P.infoRequest(data, id, requested);
+    if (!r) {
+      $('respuesta').replaceChildren(el('p', { class: 'error' }, `No existe ninguna persona con el código «${id}».`));
+      return;
+    }
+    const kind = r.dimension === 'valor' ? 'trabajos de igual valor' : 'el mismo grupo o puesto';
+    const print = el('button', { type: 'button', class: 'no-print' }, 'Imprimir solo la respuesta');
+    print.addEventListener('click', () => {
+      document.body.classList.add('print-response');
+      window.print();
+    });
+    $('respuesta').replaceChildren(
+      r.identifiable ? el('p', { class: 'warning no-print' },
+        'Aviso interno: hay menos de tres personas de algún sexo en la comparación y la media puede revelar un salario concreto. Revisa la confidencialidad con tu delegado de protección de datos antes de entregarla.') : '',
+      el('article', { class: 'letter' },
+        el('h3', {}, 'Respuesta a la solicitud de información retributiva'),
+        el('p', {}, `${$('empresa').value || 'Empresa'} · Persona solicitante: ${r.id}`),
+        el('p', {}, `Solicitud recibida el ${date(requested)}. Plazo máximo de respuesta: ${date(r.deadline)}. Año de referencia: ${$('anio').value || '—'}.`),
+        table('Tu retribución', ['Concepto', 'Anual', 'Por hora'],
+          [{ rows: r.own.map((c) => [c.label, money(c.annual), money(c.hourly)]) }]),
+        table(`Retribución total media por sexo en ${kind}: ${r.group}`, ['Sexo', 'Personas', 'Media anual', 'Media por hora'],
+          [{ rows: ['mujer', 'hombre'].map((s) => {
+            const a = r.averages[s];
+            return [s === 'mujer' ? 'Mujeres' : 'Hombres', String(a.n), money(a.annual), money(a.hourly)];
+          }) }]),
+        el('p', {}, 'Puedes pedir aclaraciones si la información te parece inexacta o incompleta; se responderán de forma motivada en quince días. Los datos sobre otras personas solo pueden usarse para ejercer el derecho a la igualdad retributiva.'),
+        el('p', {}, 'Fecha de entrega: ____________   Firma: ____________')),
+      print);
+  }
+
+  $('fichero').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file || !mayDiscard()) return;
+    const mine = ++loadId;
+    if (file.size > MAX_BYTES) {
+      clear();
+      return showErrors([{ line: 0, column: '', message: 'El fichero supera los 20 MB.' }]);
+    }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (mine === loadId) load(P.decodeBytes(bytes));
+    } catch (error) {
+      clear();
+      showErrors([{ line: 0, column: '', message: `No se ha podido leer el fichero (${error.message}).` }]);
+    }
+  });
+  $('ejemplo').addEventListener('click', () => {
+    if (!mayDiscard()) return;
+    loadId++;
+    load(P.sampleCsv());
+    $('empresa').value = 'Empresa de ejemplo (ficticia)';
+    renderCover();
+  });
+  $('plantilla').addEventListener('click', () => download('plantilla-paridad.csv', '﻿' + P.templateCsv()));
+  $('exportar').addEventListener('click', () => download('registro-retributivo.csv', P.registerToCsv(analysis)));
+  $('borrar').addEventListener('click', () => { if (mayDiscard()) { loadId++; clear(); } });
+  $('imprimir').addEventListener('click', () => window.print());
+  $('plantilla-total').addEventListener('change', render);
+  for (const id of ['empresa', 'anio', 'consulta']) $(id).addEventListener('input', renderCover);
+  for (const id of ['empresa', 'anio', 'persona', 'fecha-solicitud']) {
+    $(id).addEventListener('input', () => $('respuesta').replaceChildren()); // nunca imprimir una respuesta desfasada
+  }
+  $('agrupacion').addEventListener('change', showSelectedSection);
+  $('solicitud').addEventListener('submit', renderResponse);
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-response'));
+  window.addEventListener('beforeunload', (e) => { if (hasUnsaved()) e.preventDefault(); });
+})();
