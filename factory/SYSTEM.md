@@ -1,0 +1,23 @@
+# Cómo trabaja la fábrica
+
+La autorización y las fronteras están en la instrucción de la tarea programada; este documento no las amplía.
+
+## Ciclo de una ejecución
+1. Clonar en un directorio nuevo y leer `factory/` (la memoria es este repositorio).
+2. Tomar `factory/lock.json` (si `heartbeat_at` tiene < 90 min, salir sin escribir).
+3. Reparar lo roto → terminar lo empezado → mejorar → empezar algo nuevo.
+4. Criterios de aceptación (`docs/SPEC.md`) antes de programar.
+5. Verificar con pruebas reales; revisa alguien que no escribió el código.
+6. Punto de control: `RUN_ID=<uuid> factory/checkpoint.sh "mensaje"` (comprueba el bloqueo, busca secretos, renueva heartbeat, hace push y verifica).
+7. Cerrar: actualizar memoria y `checkpoint.sh "mensaje" --release`.
+
+Los pies de commit se pasan en `COMMIT_TRAILER`. El script no sustituye a la revisión del diff.
+
+## Entorno conocido
+- Registros npm, PyPI, Maven y crates **bloqueados** en la sesión (28/11/2026: sin DNS directo y 403 por el proxy). No insistir ni rodear.
+- Disponibles: Node 22 (`node:test`), Python 3.13 (pytest), TypeScript y Playwright globales con Chromium, Java, Rust, PostgreSQL 16.
+- Preferir productos sin dependencias de ejecución; GitHub Actions solo para compilar y probar.
+- Hay un control previo («Fact-Forcing Gate») que pide justificar el primer comando y archivos nuevos: responder con los datos que pide y reintentar.
+
+## Mejoras
+- 28/11/2026: creado `checkpoint.sh` para no repetir a mano las comprobaciones de cada push.
