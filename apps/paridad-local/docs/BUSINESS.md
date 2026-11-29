@@ -61,4 +61,4 @@ La competencia gratuita y de bajo coste es real: el producto no puede venderse c
 - **Verificación pendiente:** los arts. 5, 6, 10, 11 y las transitorias se cotejaron mediante lectura automatizada del PDF del BOE; falta revisión humana.
 
 ## Antes de vender
-Revisión laboralista · publicación en el BOE del acuerdo de convalidación · búsqueda de marca · condiciones y facturación · canal de entrega · prueba en Firefox, Safari y Excel real.
+Revisión laboralista · publicación en el BOE del acuerdo de convalidación · búsqueda de marca · condiciones y facturación · canal de entrega · prueba en Safari real y con ficheros de Excel real.

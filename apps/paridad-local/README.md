@@ -13,7 +13,7 @@ Registro retributivo e indicadores de brecha de género para empresas en España
 ## Instalación
 No hay instalación: copia la carpeta y abre `index.html` con un navegador actualizado. No necesita servidor ni conexión.
 
-Probado automáticamente en Chromium. Firefox y Safari: sin probar.
+Recorrido automático en Chromium, Firefox y WebKit (CI). Safari real: sin probar.
 
 ## Uso
 1. Pulsa **Probar con datos ficticios** para ver un ejemplo, o **Descargar plantilla CSV**.

@@ -13,7 +13,7 @@ se modifica.
 No hay instalación: copia la carpeta y abre `index.html` con un navegador actualizado. No necesita
 servidor ni conexión.
 
-Probado automáticamente en Chromium. Firefox y Safari: sin probar.
+Recorrido automático en Chromium, Firefox y WebKit (CI). Safari real: sin probar.
 
 ## Uso
 1. Pulsa **Probar con ejemplo ficticio** (trae 3 errores y 2 avisos a propósito) o elige tu fichero XML.

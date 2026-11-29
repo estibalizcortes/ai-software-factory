@@ -81,5 +81,5 @@ jurídica y mantenimiento ante cambios de las reglas oficiales: sin presupuesto 
 - «EUDR» y «TRACES» se citan solo de forma descriptiva, sin vínculo con la Comisión Europea.
 
 ## Antes de vender
-Carga real en TRACES · texto consolidado vigente · prueba en Safari · búsqueda de marca ·
+Carga real en TRACES · texto consolidado vigente · prueba en Safari real · búsqueda de marca ·
 condiciones y facturación · decidir si el repositorio debe seguir siendo público.
