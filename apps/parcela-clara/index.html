@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parcela Clara · Revisión de ficheros de parcelas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top">
+    <p class="brand">Parcela Clara</p>
+    <p class="privacy">Tus ficheros no salen de este equipo: sin envíos ni almacenamiento.</p>
+  </header>
+
+  <main id="contenido">
+    <section aria-labelledby="t-carga">
+      <h1 id="t-carga">Revisa los ficheros de parcelas de tus proveedores</h1>
+      <p>Carga ficheros GeoJSON, KML o CSV antes de preparar una declaración de diligencia debida (EUDR). Se comprueban <strong>solo formato y geometría</strong>: no se analiza deforestación ni legalidad, no se dice si algo cumple el reglamento y no se envía nada a TRACES.</p>
+      <fieldset>
+        <legend>Opciones de la revisión</legend>
+        <label class="option"><input type="checkbox" id="exigir-pais" checked><span>Exigir país del productor</span></label>
+        <label class="option"><input type="checkbox" id="correcciones"><span>Correcciones seguras (cerrar anillos abiertos, renombrar propiedades mal escritas y convertir «Area» de texto a número)</span></label>
+        <label class="option"><input type="checkbox" id="ganado"><span>Ganado (sin límite de 4 ha en los puntos; los polígonos se avisan)</span></label>
+      </fieldset>
+      <div class="actions">
+        <label class="file">Ficheros de parcelas (elige uno o varios, o arrástralos a esta página)
+          <input type="file" id="ficheros" multiple accept=".geojson,.json,.kml,.kmz,.csv,.txt">
+        </label>
+        <button type="button" id="ejemplo">Probar con ejemplo ficticio</button>
+      </div>
+      <p class="hint">Cada selección sustituye a la anterior. Máximo 100 ficheros, 30 MB por fichero y 100 MB en total.</p>
+      <details>
+        <summary>Qué se revisa y qué no</summary>
+        <ul>
+          <li>Coordenadas en WGS 84, orden longitud y latitud, truncadas a 6 decimales. No se reproyecta.</li>
+          <li>Puntos y polígonos sin huecos, anillos cerrados y lados que no se cruzan ni se tocan.</li>
+          <li>Propiedades <code>ProducerName</code>, <code>ProducerCountry</code>, <code>ProductionPlace</code> y <code>Area</code>.</li>
+          <li>No comprueba solapes entre parcelas distintas ni que las coordenadas caigan en el país declarado.</li>
+        </ul>
+      </details>
+      <p id="estado" role="status"></p>
+      <div id="errores" role="alert"></div>
+    </section>
+
+    <div id="resultados" hidden>
+      <section class="card" aria-labelledby="t-resumen">
+        <h2 id="t-resumen">Resumen y descargas</h2>
+        <dl id="resumen" class="stats"></dl>
+        <p id="excluidas" class="verdict"></p>
+        <div id="salida">
+          <div class="actions">
+            <label class="part">Parte del GeoJSON
+              <select id="parte"></select>
+            </label>
+            <button type="button" id="geojson">Descargar GeoJSON</button>
+          </div>
+          <p class="hint">Cada parte puede requerir su propia declaración. Cada declaración admite como máximo 10 000 productores. Cada parte tiene como máximo 25 000 000 bytes y 1 000 productores.</p>
+        </div>
+        <div class="actions">
+          <button type="button" id="csv-incidencias" class="secondary">Descargar incidencias (CSV)</button>
+          <button type="button" id="csv-cambios" class="secondary">Descargar registro de cambios (CSV)</button>
+          <button type="button" id="borrar" class="secondary">Borrar datos</button>
+        </div>
+      </section>
+      <div id="informes"></div>
+    </div>
+    <noscript><p>Esta herramienta necesita JavaScript.</p></noscript>
+  </main>
+
+  <script src="src/xml.js"></script>
+  <script src="src/read.js"></script>
+  <script src="src/review.js"></script>
+  <script src="src/export.js"></script>
+  <script src="src/sample.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
