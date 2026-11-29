@@ -21,7 +21,8 @@
 
   const toCsv = (rows) => `\ufeff${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 
-  const oneLine = (text) => text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ');
+  // Sin saltos de línea ni controles de dirección: un valor del fichero no puede reordenar el texto propio.
+  const oneLine = (text) => text.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ');
 
   function location({ parcel, line }) {
     if (!parcel) return t`Fichero`;

@@ -225,7 +225,7 @@
     ['La {0} «{1}» está fuera de ±{2}. Orden: longitud, latitud en WGS 84.', [
       'The {0} “{1}” is outside ±{2}. Order: longitude, latitude in WGS 84.', 'La {0} « {1} » est hors de ±{2}. Ordre : longitude, latitude en WGS 84.']],
     ['Cada posición debe ser [longitud, latitud], con la altitud como mucho.', [
-      'Each position must be [longitude, latitude], with altitude at most.', 'Chaque position doit être [longitude, latitude], avec au plus l’altitude.']],
+      'Each position must be [longitude, latitude], optionally followed by altitude.', 'Chaque position doit être [longitude, latitude], éventuellement suivie de l’altitude.']],
     ['La altitud no es un número.', ['The altitude is not a number.', 'L’altitude n’est pas un nombre.']],
     ['Un lado abarca más de 180° de longitud (antimeridiano): divide la parcela.', [
       'A side spans more than 180° of longitude (antimeridian): split the plot.',
@@ -362,7 +362,13 @@
     }
   }
 
-  const t = (strings, ...values) => new Text(strings.reduce((key, part, i) => `${key}{${i - 1}}${part}`), values);
+  // La clave se calcula una vez por plantilla: así la comparten todas las notas y no se repite en memoria.
+  const KEYS = new WeakMap();
+  const t = (strings, ...values) => {
+    let key = KEYS.get(strings);
+    if (key === undefined) KEYS.set(strings, key = strings.reduce((acc, part, i) => `${acc}{${i - 1}}${part}`));
+    return new Text(key, values);
+  };
 
   function translate(text, lang = 'es') {
     if (!LANGS.includes(lang)) throw new Error(`Idioma no admitido: «${lang}».`);
