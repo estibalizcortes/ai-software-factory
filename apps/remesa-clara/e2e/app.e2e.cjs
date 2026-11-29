@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const engine = process.env.E2E_BROWSER || 'chromium'; // la CI repite el recorrido en firefox y webkit
 const { message, transfer, debit, bulk } = require('../test/fixtures.js');
 
 const pageUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
@@ -29,7 +30,7 @@ const fits = async (page, what) => {
 
 (async () => {
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await playwright[engine].launch();
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, locale: 'es-ES' });
   const page = await context.newPage();
   const problems = [];

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const engine = process.env.E2E_BROWSER || 'chromium'; // la CI repite el recorrido en firefox y webkit
 const { feature, collection, raw, ringText, star, manyPoints, kml, kmlPoint, data } = require('../test/fixtures.js');
 
 const pageUrl = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
@@ -34,7 +35,7 @@ const fits = async (page, what) => {
 
 (async () => {
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await playwright[engine].launch();
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, locale: 'es-ES' });
   const page = await context.newPage();
   const problems = [];
@@ -90,11 +91,14 @@ const fits = async (page, what) => {
   assert.match(message, /proveedor-ficticio-1\.geojson[\s\S]*Parcelas leídas: 4\. Exportables: 2\. Excluidas: 2\./);
   assert.equal((await downloaded(page, page.getByRole('button', { name: 'Descargar mensaje: proveedor-ficticio-1.geojson' }))).text, message);
   const copy = page.getByRole('button', { name: 'Copiar mensaje: proveedor-ficticio-1.geojson' });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Solo Chromium permite leer el portapapeles en pruebas; en los demás se comprueba el aviso.
+  if (engine === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await copy.focus();
   await page.keyboard.press('Enter');
-  await page.getByText('Mensaje copiado.').waitFor();
-  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), message);
+  if (engine === 'chromium') {
+    await page.getByText('Mensaje copiado.').waitFor();
+    assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), message);
+  } else await page.getByText(/Mensaje copiado\.|el texto está seleccionado/).waitFor();
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
   await copy.click();
   await page.getByText('el texto está seleccionado').waitFor();

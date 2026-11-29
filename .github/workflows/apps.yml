@@ -11,11 +11,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   pruebas:
-    name: ${{ matrix.app }}
+    name: ${{ matrix.app }} (${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:
         app: [paridad-local, remesa-clara, parcela-clara]
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -30,10 +31,13 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - name: Pruebas unitarias
+        if: matrix.browser == 'chromium'
         run: npm test
       - name: Instalar navegador de pruebas
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps ${{ matrix.browser }}
       - name: Recorrido en navegador
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
         run: npm run e2e
