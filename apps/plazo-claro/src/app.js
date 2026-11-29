@@ -8,6 +8,7 @@
   let files = {}; // { calls, cases }, cada uno la lectura más su nombre
   let result = null;
   let loadId = 0;
+  let loading = false; // mientras se lee una selección no se vuelven a mostrar cifras anteriores
 
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -19,9 +20,11 @@
     const d = new Date();
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   };
+  const spanish = (date) => date.split('-').reverse().join('/');
+  const reference = (article) => (/^\d/.test(article) ? `art. ${article}` : article);
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const warn = (message) => el('p', { class: 'warning' }, message);
-  // «doubt»: un resultado favorable con filas fuera del cálculo no se pinta en verde.
+  // «doubt»: un resultado con reservas (filas rechazadas o abandonos excluidos) no se pinta en verde.
   const badge = (text, doubt = false) => el('span', {
     class: `badge ${/^(no cumple|fuera|vencido)/.test(text) ? 'bad' : /^cumple/.test(text) && !doubt ? 'good' : 'doubt'}`,
   }, text);
@@ -41,7 +44,7 @@
 
   const options = () => ({
     sector: $('sector').value,
-    cutoff: $('corte').value || today(),
+    cutoff: $('corte').value,
     holidays: $('festivos').value,
     excludeAbandons: $('abandonos').checked,
     businessFive: $('habiles').checked,
@@ -52,7 +55,7 @@
     : null);
 
   function renderSummary() {
-    const stats = [['Informe generado', today().split('-').reverse().join('/')]];
+    const stats = [['Informe generado', spanish(today())]];
     for (const [kind, label] of [['calls', 'Llamadas'], ['cases', 'Casos']]) {
       const file = files[kind];
       stats.push([label, file
@@ -67,7 +70,6 @@
   }
 
   function renderIndicators() {
-    const reading = (r) => (r.ok === null ? '—' : el('div', {}, badge(r.ok ? 'cumple' : 'no cumple', Boolean(result.rejected.calls)), r.text));
     const sections = result.indicators.flatMap((indicator) => [
       el('h3', {}, `${indicator.key} · ${indicator.title} (art. ${indicator.article})`),
       indicator.reason ? warn(indicator.reason) : null,
@@ -76,19 +78,24 @@
         ? warn(`${count(result.incoherent, 'llamada tiene', 'llamadas tienen')} marcas posteriores a su fin: esas atenciones o conexiones no se cuentan. Están en «Hallazgos».`) : null,
       table(`Indicador ${indicator.key} por mes, año y total`,
         ['Periodo', 'Veredicto', 'L1: 95 % en menos de 180 s', 'L2: media del 95 % más corto', 'L3: 95 % atendidas y media', 'N', 'Atendidas', 'Excluidas'],
-        indicator.periods.map((p) => [
+        indicator.periods.map((p) => {
+          const reading = (r) => (r.ok === null ? '—' : el('div', {}, badge(r.label, p.reserved), r.text));
+          return [
           el('div', {}, p.type === 'año' ? `Año ${p.label}` : p.label, p.previous ? el('span', { class: 'sub' }, p.previous) : null),
-          el('div', {}, badge(p.verdict, Boolean(result.rejected.calls)), result.rejected.calls ? el('span', { class: 'sub' }, 'con filas rechazadas fuera') : null),
+          el('div', {}, badge(p.verdict, p.reserved),
+            p.verdictAll ? el('span', { class: 'sub' }, `Sin excluir abandonos: ${p.verdictAll}`) : null,
+            result.rejected.calls ? el('span', { class: 'sub' }, 'con filas rechazadas fuera') : null),
           reading(p.L1), reading(p.L2), reading(p.L3),
           ...[p.n, p.attended, p.excluded].map((v) => el('td', { class: 'number' }, v === null ? '—' : String(v))),
-        ]), 'indicator'),
+          ];
+        }), 'indicator'),
     ]);
     $('indicadores').replaceChildren(...sections.filter(Boolean));
   }
 
   function renderRules() {
     const rows = result.cases.rules.map((rule) => [
-      `Art. ${rule.article} · ${rule.title}`,
+      el('div', {}, `Art. ${rule.article} · ${rule.title}`, ...rule.notes.map((note) => el('span', { class: 'sub' }, note))),
       ...(rule.reason
         ? [el('td', { colspan: String(P.STATES.length + 1) }, rule.reason)]
         : [String(rule.total), ...P.STATES.map((state) => String(rule.counts[state]))]),
@@ -96,6 +103,7 @@
     $('plazos').replaceChildren(...[
       rejectedWarning('cases'),
       result.cases.previous ? warn(`Estas cifras: ${result.cases.previous} (casos presentados antes del 28/12/2026).`) : null,
+      ...P.CASE_NOTICES.map(warn),
       table('Resultado de cada plazo', ['Plazo', 'Casos', 'En plazo', 'Fuera de plazo', 'Vencidos', 'Pendientes', 'A revisar'], rows),
     ].filter(Boolean));
   }
@@ -103,7 +111,10 @@
   function renderFindings() {
     const { findings, cut } = result;
     const totals = new Map();
-    for (const f of findings) totals.set(`Art. ${f.article}, ${f.status}`, (totals.get(`Art. ${f.article}, ${f.status}`) || 0) + 1);
+    for (const f of findings) {
+      const name = `${/^\d/.test(f.article) ? `Art. ${f.article}` : 'Comprobación propia'}, ${f.status}`;
+      totals.set(name, (totals.get(name) || 0) + 1);
+    }
     const summary = [...totals].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }));
     $('hallazgos').replaceChildren(...[
       cut.reason ? warn(`Art. 8.4. ${cut.reason}`) : null,
@@ -113,7 +124,7 @@
         el('ul', {}, ...summary.map(([name, n]) => el('li', {}, `${name}: ${n}`))),
         ...trimmed('Hallazgos por fila', ['Fichero y línea', 'Hallazgo'], findings, (f) => [
           `${P.clip(files[f.source].name, 40)}, línea ${f.line}`,
-          el('div', {}, badge(`${f.status} · art. ${f.article}`), f.detail,
+          el('div', {}, badge(`${f.status} · ${reference(f.article)}`), f.detail,
             el('span', { class: 'sub' }, `${f.source === 'calls' ? 'Identificador' : 'Clave'}: ${P.clip(f.id) || 'sin clave'}${f.previous ? ' · diagnóstico previo' : ''}`)),
         ], 'el CSV de hallazgos'),
       ] : [el('p', {}, 'No hay hallazgos en lo que se ha podido evaluar.')]),
@@ -127,37 +138,51 @@
       : [el('p', {}, 'Ninguna.')]));
   }
 
-  // Recalcula todo con los ficheros cargados y las opciones actuales.
+  function renderOptions() {
+    const full = P.describeOptions(result);
+    // En pantalla, las listas largas se recortan; el informe impreso las lleva enteras.
+    $('opciones').replaceChildren(el('dl', { class: 'stats' }, ...P.describeOptions(result, 40).map(([term, short], i) => el('div', { class: 'stat' },
+      el('dt', {}, term),
+      el('dd', {}, ...(full[i][1] === short ? [short] : [el('span', { class: 'no-print' }, short), el('span', { class: 'print-only' }, full[i][1])]))))));
+  }
+
+  // Recalcula todo con los ficheros cargados y las opciones actuales. Devuelve si faltaba la fecha de corte.
   function recompute() {
+    const blank = !$('corte').value;
+    if (blank) $('corte').value = today(); // el campo muestra siempre la fecha usada
     const chosen = options();
     const { invalid } = P.parseHolidays(chosen.holidays);
     $('aviso-opciones').replaceChildren(...(invalid.length
       ? [el('p', {}, `Festivos no reconocidos, no se aplican: ${invalid.slice(0, 10).map((s) => `«${P.clip(s, 30)}»`).join(', ')}${invalid.length > 10 ? ` y ${invalid.length - 10} más` : ''}.`)]
       : []));
-    $('aviso-sector').replaceChildren(...P.sectorNotices(chosen.sector).map(warn));
+    // Región viva: solo cambia (y se anuncia) cuando cambia el sector.
+    if ($('aviso-sector').dataset.sector !== chosen.sector) {
+      $('aviso-sector').dataset.sector = chosen.sector;
+      $('aviso-sector').replaceChildren(...P.sectorNotices(chosen.sector).map(warn));
+    }
     result = null;
     $('resultados').hidden = true;
-    if (!files.calls && !files.cases) return;
+    if (loading || (!files.calls && !files.cases)) return blank;
     try {
       result = P.analyze(files, chosen);
+      renderSummary();
+      renderIndicators();
+      renderRules();
+      renderFindings();
+      renderRejected();
+      renderOptions();
+      $('resultados').hidden = false;
     } catch (error) {
-      $('aviso-opciones').append(el('p', {}, error.message));
-      return;
+      result = null;
+      $('aviso-opciones').append(el('p', {}, `No se ha podido recalcular: ${error.message}`));
     }
-    renderSummary();
-    renderIndicators();
-    renderRules();
-    renderFindings();
-    renderRejected();
-    const described = P.describeOptions(result, 40);
-    $('opciones').replaceChildren(el('dl', { class: 'stats' }, ...described.map(([term, value]) => el('div', { class: 'stat' },
-      el('dt', {}, term), el('dd', {}, value)))));
-    $('resultados').hidden = false;
+    return blank;
   }
 
   function clear() {
     files = {};
     result = null;
+    loading = false;
     $('resultados').hidden = true;
     for (const id of ['avisos', 'resumen', 'indicadores', 'plazos', 'hallazgos', 'rechazadas', 'opciones', 'errores', 'estado']) $(id).replaceChildren();
   }
@@ -182,6 +207,7 @@
   async function load(selected) {
     if (!selected.length) return;
     const mine = ++loadId;
+    loading = true;
     $('errores').replaceChildren();
     $('resultados').hidden = true; // mientras se lee no se muestran cifras de otros ficheros
     $('estado').textContent = 'Analizando…';
@@ -199,6 +225,7 @@
       }
       if (mine !== loadId) return;
     }
+    loading = false;
     if (errors.length) showErrors(errors);
     else add(read);
   }
@@ -238,8 +265,12 @@
   });
   for (const id of ['sector', 'corte', 'festivos', 'abandonos', 'habiles']) {
     $(id).addEventListener('change', () => {
-      recompute();
-      if (result) $('estado').textContent = 'Recalculado con las nuevas opciones.';
+      const blank = recompute();
+      if (loading) return;
+      const note = blank ? `La fecha de corte estaba vacía o incompleta: se usa hoy, ${spanish(today())}.` : '';
+      if (files.calls || files.cases) {
+        $('estado').textContent = result ? `Recalculado con las nuevas opciones. ${note}`.trim() : 'No se ha podido recalcular: no se muestran cifras.';
+      } else if (note) $('estado').textContent = note;
     });
   }
   $('borrar').addEventListener('click', () => {

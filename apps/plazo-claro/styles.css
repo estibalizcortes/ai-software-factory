@@ -77,7 +77,7 @@ td { overflow-wrap: break-word; }
   table { font-size: 8.5pt; }
   th, td { padding: .2rem .3rem; overflow-wrap: anywhere; }
   .indicator td { min-width: 0; }
-  .indicator thead th { overflow-wrap: normal; }
+  thead th { overflow-wrap: normal; }
   thead { display: table-header-group; }
   h2, h3 { break-after: avoid; }
   tr, .stat { break-inside: avoid; }

@@ -52,15 +52,18 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   await page.focus('#ejemplo');
   await page.keyboard.press('Enter');
   await status(page, 'Revisión terminada');
-  assert.match(await text(page, '#estado'), /llamadas, 400 filas válidas y 1 rechazada; casos, 11 filas válidas y 0 rechazadas/);
-  assert.match(await text(page, '#resumen'), /llamadas-ejemplo-inventado\.csv: 401 filas/);
+  assert.match(await text(page, '#estado'), /llamadas, 400 filas válidas y 0 rechazadas; casos, 11 filas válidas y 1 rechazada/);
+  assert.match(await text(page, '#resumen'), /llamadas-ejemplo-inventado\.csv: 400 filas/);
   assert.match(await text(page, '#avisos'), /plazos sectoriales[\s\S]*Columnas desconocidas[\s\S]*cola/);
   assert.doesNotMatch(await text(page, '#avisos'), /art\. 2\.5/);
   for (const key of ['I1', 'I2']) assert.match(await totalRow(page, key), /Total[\s\S]*(cumple en las tres|no cumple en ninguna|depende)/);
-  assert.match(await text(page, '#indicadores'), /con filas rechazadas fuera/);
-  assert.equal(await page.locator('#indicadores .badge.good').count(), 0); // con filas rechazadas, nada en verde
+  assert.ok(await page.locator('#indicadores .badge.good').count() > 0);
+  assert.match(await text(page, '#avisos'), /art\. 2\.4[\s\S]*art\. 2\.6/);
+  assert.match(await text(page, '#plazos'), /21\.3 del TRLGDCU[\s\S]*13\.3[\s\S]*Interpretación propia/);
+  assert.match(await text(page, '#plazos tbody tr >> nth=1'), /tracto sucesivo[\s\S]*restablecimiento[\s\S]*no comprueba/);
+  assert.match(await text(page, '#hallazgos'), /Comprobación propia, revisar: 2/);
   for (const article of ['8.4', '11.1', '17.1', '17.2', '17.3']) assert.ok((await text(page, '#hallazgos')).includes(`Art. ${article}`), article);
-  assert.match(await text(page, '#rechazadas'), /línea 402[\s\S]*atencion_efectiva» anterior/);
+  assert.match(await text(page, '#rechazadas'), /línea 13[\s\S]*respondido» anterior/);
   assert.doesNotMatch(await text(page, 'body'), /cumple la ley/i);
   ok('revisa el ejemplo inventado con el teclado desde file://');
 
@@ -76,8 +79,9 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   assert.equal(indicators.name, 'plazo-claro-indicadores.csv');
   assert.match(indicators.text, /^\ufeffIndicador;Artículo;/);
   const findings = await downloaded(page, '#csv-hallazgos');
-  assert.match(findings.text, /Hallazgo;casos-ejemplo-inventado\.csv;\d+;EJ-C-008;11\.1;/);
-  assert.match(findings.text, /Fila rechazada;llamadas-ejemplo-inventado\.csv;402;/);
+  assert.match(findings.text, /Hallazgo;casos-ejemplo-inventado\.csv;\d+;EJ-C-008;comprobación propia;revisar;/);
+  assert.match(findings.text, /Fila rechazada;casos-ejemplo-inventado\.csv;13;/);
+  for (const csv of [indicators.text, findings.text]) assert.match(csv, /No certifica el cumplimiento[\s\S]*Sector: Servicio básico[\s\S]*art\. 2\.6/);
   ok('descarga los CSV de indicadores y de hallazgos');
 
   await page.evaluate(() => { window.print = () => { window.printed = true; }; });
@@ -121,16 +125,39 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   assert.equal((await plazos())[0], '2 2 0 0 0 0');
   assert.match(await text(page, '#estado'), /Recalculado/);
   await page.selectOption('#sector', 'financiero');
+  assert.equal((await plazos())[1], '1 0 1 0 0 0');
+  assert.match(await text(page, '#plazos tbody tr >> nth=1'), /reserva de supletoriedad/);
+  assert.match(await text(page, '#avisos'), /art\. 2\.5[\s\S]*29\.5\.b[\s\S]*19\/2018/);
+  assert.match(await text(page, '#aviso-sector[role="status"]'), /art\. 2\.5/);
+  await page.selectOption('#sector', 'otro');
   assert.match((await plazos())[1], /No se evalúa/);
-  assert.match(await text(page, '#avisos'), /art\. 2\.5[\s\S]*supletoria/);
+  await page.selectOption('#sector', 'financiero');
   assert.match(await text(page, '#indicadores'), /No evaluable: no se ha cargado un fichero de llamadas/);
   assert.match(await totalRow(page, 'I1'), /no evaluable/);
   await page.fill('#festivos', 'mañana');
   await page.locator('#festivos').blur();
   assert.match(await text(page, '#aviso-opciones'), /Festivos no reconocidos.*«mañana»/);
-  await page.fill('#corte', '');
+  await page.fill('#corte', ''); // «fill» ya lanza «change», como la elección de una persona
+  const now = await page.evaluate(() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
+  assert.equal(await page.locator('#corte').inputValue(), now);
+  assert.match(await text(page, '#estado'), /se usa hoy/);
+  // Un recálculo que falla se anuncia y no deja el mensaje anterior ni cifras.
+  await page.fill('#corte', '1999-01-01');
   await page.locator('#corte').dispatchEvent('change');
-  assert.match(await text(page, '#opciones'), /Fecha de corte/);
+  assert.match(await text(page, '#aviso-opciones'), /fecha de corte no es válida/);
+  assert.equal(await text(page, '#estado'), 'No se ha podido recalcular: no se muestran cifras.');
+  assert.equal(await page.locator('#resultados').isVisible(), false);
+  // El informe impreso lleva todos los festivos aplicados; la pantalla dice cuántos faltan.
+  await page.fill('#corte', '2027-03-01');
+  await page.locator('#corte').dispatchEvent('change');
+  await page.fill('#festivos', Array.from({ length: 45 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)).join(' '));
+  await page.locator('#festivos').blur();
+  assert.match(await text(page, '#opciones'), /y 5 más/);
+  assert.doesNotMatch(await text(page, '#opciones'), /14\/02\/2027/);
+  await page.emulateMedia({ media: 'print' });
+  assert.match(await text(page, '#opciones'), /14\/02\/2027/);
+  assert.doesNotMatch(await text(page, '#opciones'), /y 5 más/);
+  await page.emulateMedia({ media: 'screen' });
   await page.selectOption('#sector', 'basico');
   await page.fill('#festivos', '');
   await page.locator('#festivos').blur();
@@ -143,9 +170,38 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   assert.match(await text(page, '#resumen'), /llamadas\.csv[\s\S]*casos\.csv/);
   assert.match(await totalRow(page, 'I1'), /95,00 %[\s\S]*20\s+19\s+0/);
   await page.check('#abandonos');
-  assert.match(await totalRow(page, 'I1'), /100,00 %[\s\S]*19\s+19\s+1/);
+  assert.match(await totalRow(page, 'I1'), /Sin excluir abandonos: cumple en las tres[\s\S]*100,00 %[\s\S]*19\s+19\s+1/);
+  assert.equal(await page.getByRole('table', { name: 'Indicador I1 por mes, año y total' }).locator('.badge.good').count(), 0);
   await page.uncheck('#abandonos');
-  ok('llamadas y casos juntos; la exclusión de abandonos cambia N');
+  ok('llamadas y casos juntos; la exclusión de abandonos cambia N y se ve el veredicto sin excluir');
+
+  await upload(page, ['con-rechazo.csv', `${calls([{ att: 1 }])}MAL;ayer;;;;;\n`]);
+  assert.match(await totalRow(page, 'I1'), /no concluyente \(hay filas rechazadas\)/);
+  assert.equal(await page.locator('#indicadores .badge.good').count(), 0);
+  const bodies = (await page.locator('#indicadores tbody').allInnerTexts()).join('\n');
+  assert.doesNotMatch(bodies, /(^|\n|\t)cumple|depende/); // ni una lectura ni un veredicto favorables
+  await page.emulateMedia({ media: 'print' });
+  assert.match(await totalRow(page, 'I1'), /no concluyente \(hay filas rechazadas\)/);
+  await page.emulateMedia({ media: 'screen' });
+  assert.match((await downloaded(page, '#csv-indicadores')).text, /;Total;[^\r]*no concluyente \(hay filas rechazadas\)/);
+  ok('con filas rechazadas, nada favorable se da como veredicto en pantalla, impresión ni CSV');
+
+  // Cambiar una opción mientras se lee otro fichero no devuelve las cifras anteriores.
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function () {
+      return new Promise((resolve) => { window.release = () => { delete File.prototype.arrayBuffer; resolve(read.call(this)); }; });
+    };
+  });
+  await page.setInputFiles('#ficheros', asFile(['lento.csv', calls([{ att: 2 }])]));
+  await page.check('#abandonos');
+  assert.equal(await page.locator('#resultados').isVisible(), false);
+  assert.equal(await text(page, '#estado'), 'Analizando…');
+  await page.evaluate(() => window.release());
+  await status(page, 'Revisión terminada');
+  assert.match(await text(page, '#resumen'), /lento\.csv/);
+  await page.uncheck('#abandonos');
+  ok('una opción cambiada durante la lectura no muestra cifras antiguas');
 
   await page.click('#borrar');
   await noResults(page);

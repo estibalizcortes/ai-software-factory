@@ -8,7 +8,15 @@
   const TWO_HOURS = 7200;
   const APPLIES = Date.UTC(2026, 11, 28) / 1000; // antes: diagnóstico previo
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const SECTORS = { basico: 'Servicios básicos', otro: 'Otro obligado', financiero: 'Sector financiero' };
+  const SECTORS = { basico: 'Servicio básico (no financiero)', financiero: 'Servicio financiero', otro: 'Otra empresa obligada' };
+  const INCONCLUSIVE = 'no concluyente (hay filas rechazadas)';
+  const DISCLAIMER = 'No certifica el cumplimiento de la ley, no es la auditoría del artículo 22 ni sustituye a la revisión jurídica.';
+  const BOUNDARY = 'La frontera del 28/12/2026 es un cálculo propio: doce meses desde la entrada en vigor (DT única.1 y DF 8.ª).';
+  const CASE_NOTICES = [
+    'El art. 21.3 del TRLGDCU (DF 3.ª) fija quince días desde la presentación, sin decir «hábiles» en lo leído: su relación con el art. 17.1 debe verla un jurista. La app no lo aplica.',
+    'Art. 13.3: si la reclamación está incompleta, el plazo de resolución empieza con la subsanación; la app cuenta siempre desde «presentado».',
+    'Interpretación propia: contar como naturales los cinco días del art. 17.3 (salvo que se elijan hábiles) y fijar el inicio del cómputo de los arts. 17.2 y 17.3 en «presentado».',
+  ];
   const STATES = ['en plazo', 'fuera de plazo', 'vencido', 'pendiente', 'revisar'];
 
   const iso = (t) => new Date(t * 1000).toISOString();
@@ -49,8 +57,8 @@
   // «waits»: esperas de las atendidas (Float64Array); «n»: solicitudes que cuentan.
   function readings(waits, n) {
     if (!n) {
-      const none = { ok: null, text: '—' };
-      return { L1: none, L2: none, L3: none, verdict: 'no evaluable' };
+      const none = () => ({ ok: null, text: '—' });
+      return { L1: none(), L2: none(), L3: none(), verdict: 'no evaluable' };
     }
     const sorted = Float64Array.from(waits).sort();
     const attended = sorted.length;
@@ -74,6 +82,19 @@
     const met = [L1, L2, L3].filter((l) => l.ok).length;
     const verdict = met === 3 ? 'cumple en las tres' : met === 0 ? 'no cumple en ninguna' : 'depende de la interpretación';
     return { L1, L2, L3, verdict };
+  }
+
+  // CA24: con filas rechazadas, nada favorable se da por bueno.
+  function judge(waits, n, rejected) {
+    const result = readings(waits, n);
+    let favourable = false;
+    for (const key of ['L1', 'L2', 'L3']) {
+      const { ok } = result[key];
+      if (ok) favourable = true;
+      result[key].label = ok === null ? 'no evaluable' : !ok ? 'no cumple' : rejected ? 'no concluyente' : 'cumple';
+    }
+    if (favourable && rejected) result.verdict = INCONCLUSIVE;
+    return result;
   }
 
   const previousLabel = (early, all) => (!early ? '' : early === all ? 'diagnóstico previo' : 'incluye diagnóstico previo');
@@ -121,7 +142,8 @@
         total,
       ];
       const count = (indicator, from, answered) => {
-        const abandoned = excludeAbandons && !odd && answered === null && cut === 'cliente' && end !== null && end >= from && end - from < LIMIT;
+        // Con «agente_conectado» no es un abandono, aunque esa conexión no se cuente.
+        const abandoned = excludeAbandons && !odd && call.con === null && answered === null && cut === 'cliente' && end !== null && end >= from && end - from < LIMIT;
         for (const period of periods) {
           const data = period[indicator];
           if (abandoned) data.excluded++;
@@ -152,12 +174,17 @@
       const missing = indicator.needs.filter((name) => !has(name));
       const reason = !file ? 'No evaluable: no se ha cargado un fichero de llamadas.'
         : missing.length ? `No evaluable: falta la columna ${missing.map((c) => `«${c}»`).join(' y ')}.` : null;
+      const rejected = file?.rejected.length || 0;
       const periods = (reason ? [total] : all).map((period) => {
         const { n, excluded, waits } = period[indicator.key];
+        const left = reason ? 0 : excluded;
         return {
           type: period.type, label: period.label, previous: previousLabel(period.early, period.calls),
           n: reason ? null : n, attended: reason ? null : waits.length, excluded: reason ? null : excluded,
-          ...readings(waits, reason ? 0 : n),
+          ...judge(waits, reason ? 0 : n, rejected),
+          // CA25: veredicto sin excluir, y reserva (sin color de cumplimiento).
+          verdictAll: left ? judge(waits, n + left, rejected).verdict : null,
+          reserved: Boolean(rejected || left),
         };
       });
       return { ...indicator, reason, periods };
@@ -167,14 +194,20 @@
     return { indicators, cut: { reason: cutReason }, afterCut, incoherent };
   }
 
+  const continuityNotes = (sector) => [
+    'Art. 17.2: solo alcanza a contratos de tracto sucesivo; la respuesta debe informar de las causas conocidas y del plazo estimado de restablecimiento, que la app no comprueba.',
+    ...(sector === 'financiero' ? ['Art. 17.2 en un servicio financiero: con la reserva de supletoriedad (art. 2.5); la normativa sectorial es preferente.'] : []),
+  ];
+
   function reviewCases(file, { sector, cutEnd, businessFive, holidays }, findings) {
     const rules = [
       { article: '17.1', title: 'Resolución en 15 días hábiles (todos los casos)', field: 'resuelto', done: 'resolved', verb: 'resolución' },
-      { article: '17.2', title: 'Continuidad en servicios básicos: respuesta en 2 horas', field: 'respondido', done: 'responded', verb: 'respuesta', type: 'continuidad' },
-      { article: '17.3', title: `Facturación o cobros: respuesta en 5 días ${businessFive ? 'hábiles' : 'naturales'}`, field: 'respondido', done: 'responded', verb: 'respuesta', type: 'facturacion' },
+      { article: '17.2', title: 'Continuidad en servicios básicos: respuesta en 2 horas desde «presentado» (inicio: interpretación propia)', field: 'respondido', done: 'responded', verb: 'respuesta', type: 'continuidad' },
+      { article: '17.3', title: `Facturación o cobros: respuesta en 5 días ${businessFive ? 'hábiles' : 'naturales'} desde «presentado» (interpretación propia)`, field: 'respondido', done: 'responded', verb: 'respuesta', type: 'facturacion' },
     ].map((rule) => ({
       ...rule,
-      reason: rule.article === '17.2' && sector !== 'basico' ? 'No se evalúa: el plazo de dos horas del art. 17.2 solo se aplica al sector básico.'
+      notes: rule.article === '17.2' && sector !== 'otro' ? continuityNotes(sector) : [],
+      reason: rule.article === '17.2' && sector === 'otro' ? 'No se evalúa: el plazo de dos horas del art. 17.2 es de los servicios básicos, no de otra empresa obligada.'
         : !file ? 'No evaluable: no se ha cargado un fichero de casos.'
           : file.columns.includes(rule.field) ? null : `No evaluable: falta la columna «${rule.field}».`,
       total: 0,
@@ -187,8 +220,8 @@
     for (const item of cases) {
       const { line, key, type, presented } = item;
       const add = (article, status, detail) => findings.push({ source: 'cases', line, id: key, article, status, detail, previous: presented.t < APPLIES });
-      if (!key) add('11.1', 'hallazgo', 'Caso sin clave identificativa.');
-      else if (keys.get(key) > 1) add('11.1', 'hallazgo', `Clave repetida en ${keys.get(key)} casos.`);
+      if (!key) add('11.1', 'revisar', 'Sin clave identificativa. Excepciones que la app no comprueba: en consultas solo se exige si requieren acciones posteriores o no se contestan en la propia comunicación; en tracto sucesivo cabe identificar por usuario.');
+      else if (keys.get(key) > 1) add('comprobación propia', 'revisar', `Comprobación propia, no de la ley: clave repetida en ${keys.get(key)} casos.`);
       for (const rule of rules) {
         if (rule.reason || (rule.type && rule.type !== type)) continue;
         const raw = item[rule.done];
@@ -258,14 +291,18 @@
   }
 
   function sectorNotices(sector) {
-    const notices = ['Puede haber plazos sectoriales distintos de los que aquí se aplican (el art. 17.1 los reserva): compruébalo para tu actividad.'];
-    if (sector === 'financiero') {
-      notices.unshift('Sector financiero (art. 2.5): la ley es supletoria, la normativa sectorial es preferente y quedan excluidos, entre otros, los arts. 21 y 22. Lee estas cifras con esa reserva.');
-    }
-    return notices;
+    return [
+      'La ley es supletoria de la normativa general de consumo y de la sectorial, que se aplican con preferencia (art. 2.4).',
+      'En comunicaciones electrónicas rige la normativa sectorial (art. 2.6).',
+      'Puede haber plazos sectoriales distintos de los que aquí se aplican (el art. 17.1 los reserva): compruébalo para tu actividad.',
+      ...(sector === 'financiero' ? [
+        'Servicio financiero (art. 2.5): la ley es supletoria y quedan excluidos los arts. 13.8, 18, 19, 21, 22 y 23 (no el 17). Lee estas cifras con esa reserva.',
+        'Plazos propios en servicios financieros (DF 2.ª), que la app no aplica: Ley 44/2002, art. 29.5.b, un mes desde la presentación; en servicios de pago, art. 69 del Real Decreto-ley 19/2018.',
+      ] : []),
+    ];
   }
 
-  const api = { STATES, parseHolidays, readings, analyze, describeOptions, sectorNotices };
+  const api = { STATES, DISCLAIMER, BOUNDARY, CASE_NOTICES, parseHolidays, readings, analyze, describeOptions, sectorNotices };
   root.Plazo = Object.assign(root.Plazo || {}, api);
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

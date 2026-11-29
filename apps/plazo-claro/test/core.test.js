@@ -263,7 +263,7 @@ test('CA12: art. 8.4 solo si corta la empresa, sin agente, con fin y 180 s o má
 test('CA13: clave vacía o repetida es hallazgo y el caso se sigue evaluando', () => {
   const at = '2027-01-04 10:00';
   const r = run({ casos: cases([['', at, 'general', '', ''], ['K1', at, 'general', '', ''], ['K1', at, 'general', '', ''], ['K2', at, 'general', '', '']]) });
-  assert.deepEqual(caseFindings(r, '11.1').map((f) => f.line), [2, 3, 4]);
+  assert.deepEqual(r.findings.filter((f) => ['11.1', 'comprobación propia'].includes(f.article)).map((f) => f.line), [2, 3, 4]);
   assert.equal(r.cases.rules.find((x) => x.article === '17.1').total, 4);
 });
 
@@ -288,15 +288,13 @@ test('CA14: quince días hábiles con festivos; festivo mal escrito señalado', 
   assert.deepEqual(resolved('2026-12-04 10:00', '', { holidays: 'navidad' }).holidays.invalid, ['navidad']);
 });
 
-test('CA15: continuidad en dos horas solo en el sector básico', () => {
+test('CA15: continuidad en dos horas; no en otra empresa obligada', () => {
   const one = (responded, options) => run({ casos: cases([['K', '2027-01-04 10:00:00', 'continuidad', responded, '']]) }, options);
   assert.equal(rule(one('2027-01-04 12:00:00'), '17.2').counts['en plazo'], 1);
   assert.equal(rule(one('2027-01-04 12:00:01'), '17.2').counts['fuera de plazo'], 1);
-  for (const sector of ['otro', 'financiero']) {
-    const r = one('2027-01-04 15:00:00', { sector });
-    assert.match(rule(r, '17.2').reason, /no se evalúa/i);
-    assert.equal(caseFindings(r, '17.2').length, 0);
-  }
+  const other = one('2027-01-04 15:00:00', { sector: 'otro' });
+  assert.match(rule(other, '17.2').reason, /no se evalúa/i);
+  assert.equal(caseFindings(other, '17.2').length, 0);
   // Sin segundos, si el resultado depende de ellos no se da por «en plazo».
   const doubt = run({ casos: cases([['K', '2027-01-04 10:00', 'continuidad', '2027-01-04 12:00', '']]) });
   assert.equal(rule(doubt, '17.2').counts.revisar, 1);
@@ -376,10 +374,10 @@ test('CA22: el ejemplo inventado produce hallazgos de cada artículo, hoy o más
     const sample = P.sample(today);
     const files = { calls: read(sample.calls), cases: read(sample.cases) };
     const r = P.analyze(files, { ...OPTIONS, cutoff: today });
-    for (const article of ['8.4', '11.1', '17.1', '17.2', '17.3']) assert.ok(caseFindings(r, article).length, `${today} ${article}`);
+    for (const article of ['8.4', '11.1', 'comprobación propia', '17.1', '17.2', '17.3']) assert.ok(caseFindings(r, article).length, `${today} ${article}`);
     assert.equal(r.afterCut.calls + r.afterCut.cases, 0);
     assert.equal(r.incoherent, 0);
-    assert.equal(files.calls.rejected.length, 1);
+    assert.deepEqual([files.calls.rejected.length, files.cases.rejected.length], [0, 1]);
     for (const key of ['I1', 'I2']) assert.notEqual(total(r, key).verdict, 'no evaluable');
   }
 });

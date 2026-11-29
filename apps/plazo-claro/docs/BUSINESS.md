@@ -4,9 +4,11 @@ Estado: prototipo técnico v0.1, sin validar con exportaciones reales ni con cli
 publica todavía.** Consultas del investigador: 29/11/2026.
 
 ## Cliente
-- Empresas obligadas por la Ley 10/2025: servicios básicos y, además, empresas dirigidas a consumidores
-  con 250 trabajadores o más, más de 50 M€ de volumen o más de 43 M€ de balance (lectura pendiente de
-  cotejo, ver [SPEC](SPEC.md)).
+- Empresas obligadas por la Ley 10/2025: servicios básicos (incluidos los financieros) y, además, empresas
+  cuyos bienes o servicios estén destinados principalmente a consumidores y que, de forma individual o en
+  grupo, en el ejercicio económico anterior tuvieran 250 trabajadores o más, más de 50 M€ de volumen o más de
+  43 M€ de balance. La DT única.2 aplaza la aplicación a ciertas entidades sin ánimo de lucro. (Lectura
+  automatizada repetida por un revisor independiente, sin cotejo humano ni jurídico; ver [SPEC](SPEC.md).)
 - Consultoras que les preparan la adaptación. **Hipótesis:** son el comprador más accesible.
 
 Los obligados incluyen empresas grandes cuyas centralitas **quizá ya calculan niveles de servicio**. No se
@@ -22,8 +24,8 @@ ha comprobado qué calculan ni con qué definiciones.
 No promete cumplimiento ni sustituye a la auditoría del artículo 22.
 
 ## Contexto
-Adaptación hasta el 28/12/2026 según la lectura de la DT única.1 recogida en la [SPEC](SPEC.md), pendiente
-de cotejo literal. Antes de esa fecha los resultados son diagnóstico previo.
+Adaptación hasta el 28/12/2026: cálculo propio (doce meses desde la entrada en vigor, DT única.1 y DF 8.ª),
+sin cotejo humano ni jurídico. Antes de esa fecha los resultados son diagnóstico previo.
 
 ## Competencia y precios
 

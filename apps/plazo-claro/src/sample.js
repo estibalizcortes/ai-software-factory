@@ -19,7 +19,6 @@
       if (i % 97 === 11) row = [answered, requested, null, requested + 420, 'empresa']; // corte tras espera
       calls.push([`EJ-LL-${1000 + i}`, t(0), ...row.slice(0, 4).map(mark), row[4], 'General'].join(';'));
     }
-    calls.push(['EJ-LL-ERROR', at(3, 10), at(3, 9), '', '', '', '', 'General'].join(';'));
 
     const cases = ['clave;presentado;tipo;respondido;resuelto',
       ['EJ-C-001', at(45, 10), 'general', at(44, 10), at(41, 12)],
@@ -33,6 +32,7 @@
       ['EJ-C-008', at(6, 10), 'general', '', ''],
       ['EJ-C-008', at(5, 10), 'general', '', ''], // clave repetida
       ['EJ-C-009', at(2, 10), 'facturacion', '', ''],
+      ['EJ-C-ERROR', at(3, 10), 'general', at(4, 10), ''], // respondido antes de presentado: se rechaza
     ];
     return { calls: `${calls.join('\n')}\n`, cases: `${cases.map((r) => (Array.isArray(r) ? r.join(';') : r)).join('\n')}\n` };
   }
