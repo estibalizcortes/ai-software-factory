@@ -82,6 +82,14 @@ Los 25 000 000 bytes de CA17 son el límite **por declaración** (suma de sus fi
 1 000 productores, por mercancía: las partes divididas por tamaño no caben juntas en una
 misma declaración.
 
+## Criterios de la v0.2 (definidos antes de programar, 29/11/2026)
+
+| # | Criterio |
+|---|----------|
+| CA30 | El mensaje para el proveedor se puede generar en español (por defecto), inglés o francés. Todo el texto propio del mensaje —saludo, resumen, ubicación (parcela, fila, vértice) y cada incidencia, incluido el motivo de un fichero rechazado— sale en el idioma elegido; nombres de fichero, identificadores y valores tomados del fichero no se traducen. Las tres versiones contienen las mismas incidencias en el mismo orden. Copiar y descargar usan el idioma visible y el cuadro de texto declara su `lang`. Una prueba falla si queda un texto sin traducción. La interfaz y los CSV siguen en español. |
+| CA31 | CSV con separador `,`: una fila cuyas `lat` y `lon` no tienen parte decimal produce un aviso específico (posible coma decimal sin comillas que ha desplazado columnas). |
+| CA32 | Un `MultiPolygon` de 3 000 cuadrados disjuntos apilados en la misma franja de longitud se acepta en menos de 2 s; el límite de cálculo sigue rechazando lo que no se pueda comprobar. |
+
 ## Fuera de alcance
 
 KMZ, Shapefile, reproyección desde UTM, solapes entre parcelas distintas, mapas,
