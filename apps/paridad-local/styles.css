@@ -59,6 +59,7 @@ tr.group th { background: #e8edf5; font-weight: 700; text-align: left; }
 .bar span { background: var(--women); border-right: 2px solid #fff; }
 #indicadores td:nth-child(2) { white-space: nowrap; }
 .letter { border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+#respuesta p, #respuesta li { overflow-wrap: anywhere; } /* conceptos y códigos vienen del fichero */
 .off-screen, .print-only { display: none; }
 .flag p.print-only { white-space: pre-wrap; }
 
@@ -80,4 +81,5 @@ tr.group th { background: #e8edf5; font-weight: 700; text-align: left; }
   body.print-response #documento { display: none; }
   body.print-response #solicitudes { display: block !important; border: 0; padding: 0; }
   body.print-response #solicitudes > h2 { display: none; }
+  .letter caption, .letter tbody th { overflow-wrap: anywhere; } /* en papel no hay barra de desplazamiento */
 }

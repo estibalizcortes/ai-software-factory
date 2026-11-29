@@ -54,6 +54,10 @@
     ? warn(`Atención: ${count(result.rejected[kind], 'fila rechazada', 'filas rechazadas')} del fichero de ${files[kind].label} no entra${result.rejected[kind] === 1 ? '' : 'n'} en estas cifras (ver «Filas rechazadas»).`)
     : null);
 
+  const casesMultilineWarning = () => (result.multilineCases
+    ? warn(`Atención: hay filas del fichero de casos que ocupan varias líneas (${result.multilineCases}). Unas comillas mal puestas pueden haber absorbido casos.`)
+    : null);
+
   function renderSummary() {
     const stats = [['Informe generado', spanish(today())]];
     for (const [kind, label] of [['calls', 'Llamadas'], ['cases', 'Casos']]) {
@@ -104,6 +108,7 @@
     ]);
     $('plazos').replaceChildren(...[
       rejectedWarning('cases'),
+      casesMultilineWarning(),
       result.cases.previous ? warn(`Estas cifras: ${result.cases.previous} (casos presentados antes del 28/12/2026).`) : null,
       ...P.CASE_NOTICES.map(warn),
       table('Resultado de cada plazo', ['Plazo', 'Casos', 'En plazo', 'Fuera de plazo', 'Vencidos', 'Pendientes', 'A revisar'], rows),
@@ -122,6 +127,7 @@
       cut.reason ? warn(`Art. 8.4. ${cut.reason}`) : null,
       rejectedWarning('calls'),
       rejectedWarning('cases'),
+      casesMultilineWarning(),
       ...(findings.length ? [
         el('ul', {}, ...summary.map(([name, n]) => el('li', {}, `${name}: ${n}`))),
         ...trimmed('Hallazgos por fila', ['Fichero y línea', 'Hallazgo'], findings, (f) => [

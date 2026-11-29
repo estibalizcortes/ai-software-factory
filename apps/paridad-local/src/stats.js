@@ -107,10 +107,11 @@
 
   function obligations(headcount) {
     let report;
-    if (headcount >= 250) report = { required: true, every: 'cada año', first: '2027-06-08' };
-    else if (headcount >= 150) report = { required: true, every: 'cada tres años', first: '2027-06-08' };
-    else if (headcount >= 50) report = { required: true, every: 'cada tres años', first: '2031-06-08' };
-    else report = { required: false, every: null, first: null };
+    if (headcount >= 250) report = { required: true, every: 'cada año', covers: 'del año natural anterior', first: '2027-06-08' };
+    else if (headcount >= 50) {
+      const first = headcount >= 150 ? '2027-06-08' : '2031-06-08';
+      report = { required: true, every: 'cada tres años', covers: 'de los tres años anteriores', first };
+    } else report = { required: false, every: null, covers: null, first: null };
     return { threshold: thresholdFor(headcount), report };
   }
 
@@ -182,16 +183,16 @@
     const field = person.value ? 'value' : 'group';
     const peers = data.people.filter((p) => p[field] === person[field]);
     const concepts = listConcepts(data.concepts);
-    const total = compare(peers, concepts[0]);
-    const counts = countBySex(peers);
+    const averages = concepts.map((c) => compare(peers, c));
+    // n: en el total, toda la agrupación; en cada concepto, solo quienes lo perciben.
+    const small = averages.flatMap(({ key, label, annual }) => SEXES
+      .filter((s) => annual[s].n > 0 && annual[s].n < SMALL_GROUP)
+      .map((sex) => ({ key, label, sex, n: annual[sex].n })));
     return {
       id, sex: person.sex, dimension, group: person[field], hours: person.hours,
       own: concepts.map((c) => ({ label: c.label, annual: c.amount(person), hourly: c.amount(person) / person.hours })),
-      averages: {
-        mujer: { n: counts.mujer, annual: total.annual.mujer.mean, hourly: total.hourly.mujer.mean },
-        hombre: { n: counts.hombre, annual: total.annual.hombre.mean, hourly: total.hourly.hombre.mean },
-      },
-      identifiable: SEXES.some((s) => counts[s] > 0 && counts[s] < SMALL_GROUP),
+      averages,
+      small,
       deadline: requestDate ? addMonths(requestDate, 2) : null,
     };
   }

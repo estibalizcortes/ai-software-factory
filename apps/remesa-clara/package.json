@@ -1,6 +1,6 @@
 {
   "name": "remesa-clara",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "Revisión en el navegador de remesas SEPA pain.001 y pain.008 antes de enviarlas al banco",

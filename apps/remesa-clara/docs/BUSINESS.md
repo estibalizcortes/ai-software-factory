@@ -1,6 +1,6 @@
 # Remesa Clara — negocio
 
-Estado: producto técnico listo para validar con ficheros reales. **No se vende ni se publica todavía.** Consultas: 28/11/2026.
+Estado: producto técnico listo para validar con ficheros reales. **No se vende ni se publica todavía.** Consultas: 28/11/2026 (EPC153-22: 29/11/2026).
 
 ## Cliente
 Pymes, asociaciones, colegios y gestorías que envían remesas SEPA generadas por su programa y quieren revisarlas antes de subirlas al banco.
@@ -11,7 +11,7 @@ Pymes, asociaciones, colegios y gestorías que envían remesas SEPA generadas po
 - Hallazgos en lenguaje comprensible, con lote y operación.
 
 ## Contexto
-El EPC aplazó el 9/9/2026 la exigencia de dirección estructurada o híbrida y, según las fuentes consultadas, no hay fecha nueva publicada ([EasyBankFlow](https://easybankflow.com/es/nouvelle-norme-sepa-2026), [HU Ingenieros](https://www.huingenieros.com/blog/sepa-direccion-estructurada-aplazada)). No hay urgencia regulatoria que sostenga la venta; no se debe anunciar un plazo.
+El EPC decidió en septiembre de 2026 aplazar la exigencia de dirección estructurada o híbrida, prevista para noviembre de 2026, y a 30/09/2026 la nueva fecha estaba por fijar ([EPC153-22 v2.2](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC153-22%20v2.2%20EPC%20guidance%20document%20-%20Provision%20of%20Addresses%20under%20the%20EPC%20Payment%20Schemes.pdf)). No hay urgencia regulatoria que sostenga la venta; no se debe anunciar un plazo.
 
 ## Competencia y precios publicados
 
@@ -36,7 +36,7 @@ Alojamiento 0 €. Sin presupuesto estimado para cobro, soporte, marca y revisi�
 |---|---|
 | Dar por bueno un fichero que el banco rechace o que tenga errores | Aviso visible; no hay validación XSD ni de las guías completas; probar con ficheros reales |
 | Rechazar ficheros correctos de algún programa | Las reglas dudosas son avisos; recoger casos reales anonimizados |
-| Reglas EPC / ISO 20022 sin cotejar | Lista de pendientes en [SPEC](SPEC.md) |
+| Reglas EPC / ISO 20022 cotejadas solo en parte | Lista de pendientes en [SPEC](SPEC.md) |
 | Repositorio público | La licencia prohíbe el uso, pero no lo impide técnicamente |
 
 ## Hipótesis por validar

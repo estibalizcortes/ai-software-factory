@@ -229,6 +229,63 @@ async function downloaded(page, selector) {
   await page.setViewportSize({ width: 1280, height: 900 });
   ok('el .xlsx se muestra como texto y no desborda a 375 px');
 
+  // 30 complementos con nombres largos sin espacios; «Idiomas» solo lo percibe un hombre.
+  const extras = Array.from({ length: 30 }, (_, i) => `Complemento${i}${'x'.repeat(i ? 0 : 150)}deConvenio`);
+  const many = [[...columns, ...extras.map((n) => `complemento:${n}`), 'complemento:Idiomas', 'extrasalarial:Idiomas'].join(';'),
+    ...Array.from({ length: 6 }, (_, i) => [`p${i}`, i < 3 ? 'mujer' : 'hombre', 'G'.repeat(120), 1000, 20000,
+      ...extras.map(() => 100), i === 3 ? 700 : 0, i < 2 ? 40 : 0].join(';'))].join('\n');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await upload(page, many);
+  await shows(page, '#estado', '6 personas');
+  await page.fill('#persona', 'p0');
+  await page.click('#solicitud button');
+  const means = page.locator('.letter table').nth(1);
+  // Total, salario base, 2 filas de suma, 31 complementos y 1 extrasalarial.
+  assert.equal(await means.locator('tbody tr').count(), 36);
+  const cells = (name) => means.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+    .evaluateAll((rows) => rows.map((r) => [...r.cells].map((c) => c.textContent.replace(/\s/g, ' '))));
+  assert.deepEqual(await cells('Salario base'),
+    [['Salario base', '3', '20.000,00 €', '20,00 €', '3', '20.000,00 €', '20,00 €']]);
+  assert.deepEqual((await cells('Idiomas'))[0], ['Idiomas', '0', '—', '—', '1', '700,00 €', '0,70 €']);
+  assert.equal((await cells(extras[29])).length, 1);
+  ok('CA22: la respuesta desglosa cada concepto por sexo, anual y por hora, con «—» sin perceptores');
+
+  assert.deepEqual(await page.locator('#respuesta .warning li').allTextContents(),
+    ['Idiomas: 1 hombre', 'Percepciones extrasalariales (suma): 2 mujeres', 'Idiomas (extrasalarial): 2 mujeres']);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 375);
+  if (shots) await page.screenshot({ path: path.join(shots, 'respuesta-movil.png'), fullPage: true });
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => document.body.classList.add('print-response'));
+  assert.equal(await page.locator('#respuesta .warning').isVisible(), false);
+  assert.equal(await page.locator('.letter').isVisible(), true);
+  // Ancho útil de un A4 apaisado con 12 mm de margen: 273 mm, unos 1032 px.
+  await page.setViewportSize({ width: 1032, height: 700 });
+  const overflow = await page.$$eval('.letter table', (nodes) => nodes.map((n) => n.getBoundingClientRect().right
+    - n.closest('.letter').getBoundingClientRect().right));
+  assert.ok(overflow.every((px) => px <= 0), `la tabla se sale de la carta: ${overflow}`);
+  if (shots) await page.pdf({ path: path.join(shots, 'respuesta-complementos.pdf'), preferCSSPageSize: true });
+  await page.evaluate(() => document.body.classList.remove('print-response'));
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  ok('CA23: el aviso nombra concepto y sexo, no se imprime y la carta con muchos complementos no desborda');
+
+  const duties = async (headcount) => {
+    await page.fill('#plantilla-total', String(headcount));
+    await page.locator('#plantilla-total').dispatchEvent('change');
+    return text(page, '#obligaciones');
+  };
+  const small = await duties(49);
+  assert.match(small, /al menos una vez al año.*procedimiento.*art\. 10\.3/);
+  assert.doesNotMatch(small, /art\. 11|indicador g/);
+  for (const [headcount, period] of [[50, /cada tres años, respecto de los tres años anteriores/],
+    [249, /cada tres años, respecto de los tres años anteriores/], [250, /cada año, respecto del año natural anterior/]]) {
+    const list = await duties(headcount);
+    assert.match(list, /art\. 10\.3/);
+    assert.match(list, period);
+    assert.match(list, /indicador g\).*todas las personas trabajadoras y a su representación legal.*art\. 11\.4/);
+  }
+  ok('CA24: el panel recuerda los arts. 10.3, 11.3 y 11.4 según la plantilla');
+
   await upload(page, fixture('openpyxl.xlsx'), 'nomina.xlsx');
   await shows(page, '#estado', '4 personas');
   await page.click('#borrar');
@@ -250,6 +307,7 @@ async function downloaded(page, selector) {
   ok('borrar retira los avisos y una lectura atrasada no pisa la acción posterior');
 
   const large = workbook({ rows: [columns, ...Array.from({ length: 10000 }, (_, i) => [`p${i}`, i % 2 ? 'mujer' : 'hombre', `G${i % 30}`, 1760, 20000.5 + i])] });
+  await page.fill('#plantilla-total', '60'); // con foco al cargar: no debe fallar mientras no hay datos
   const started = Date.now();
   await upload(page, large, 'grande.xlsx');
   await shows(page, '#estado', '10000 personas');

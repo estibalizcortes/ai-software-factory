@@ -26,12 +26,15 @@ Qué se comprueba, con qué gravedad y qué queda pendiente de verificar: [espec
 
 Versiones admitidas: pain.001.001.03, pain.001.001.09, pain.008.001.02 y pain.008.001.08.
 
+Algunas reglas tomadas de las guías del EPC (sumas de control y recuento de lote, fecha, barras en
+referencias e importe máximo) son error en .09/.08 y aviso en .03/.02.
+
 ## Limitaciones
 - No comprueba el esquema XSD: un fichero con elementos mal ordenados, o desconocidos en la cabecera
-  (`GrpHdr`), dentro de una operación o en cualquier bloque interno, puede pasar sin hallazgos. Tampoco `PmtMtd`, `PmtInfId`, `ChrgBr`, `SeqTp`, plazos ni importe máximo.
+  (`GrpHdr`), dentro de una operación o en cualquier bloque interno, puede pasar sin hallazgos. Tampoco `PmtMtd`, `ChrgBr`, `SeqTp` ni plazos; de `PmtInfId` solo los caracteres y las barras.
 - La longitud del IBAN solo se comprueba para los países SEPA de la tabla; en el resto se avisa.
 - Solo se comprueba el dígito de control de identificadores de acreedor españoles.
-- La tabla de IBAN y varias reglas no se han contrastado con las guías del EPC ([pendientes](docs/SPEC.md#pendiente-de-verificar-contra-las-guías-del-epc--iso-20022)).
+- La tabla de IBAN y varias reglas no se han contrastado con las guías del EPC, y el cotejo hecho es parcial ([pendientes](docs/SPEC.md#pendiente-de-verificar-contra-las-guías-del-epc--iso-20022)).
 - Codificaciones: UTF-8 e ISO-8859-1. Máximo 20 MB, 1 500 000 elementos y 64 niveles; no se admite DOCTYPE.
 - Se listan hasta 50 000 errores y 50 000 avisos (el recuento sigue siendo exacto). El informe impreso
   muestra hasta 2 000 filas por tabla.

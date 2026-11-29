@@ -5,7 +5,8 @@ Registro retributivo e indicadores de brecha de género para empresas en España
 - Registro: media y mediana por sexo, anual y por hora, por grupo o puesto, por agrupación de igual valor y por concepto.
 - Los siete indicadores del informe de brecha.
 - Avisos del 5 % / 25 % según plantilla, con espacio para la justificación.
-- Respuesta imprimible a solicitudes de información retributiva, con su plazo.
+- Respuesta imprimible a solicitudes de información retributiva, con su plazo: retribución propia y medias por sexo, anuales y por hora, del total, el salario base y cada concepto, con el número de perceptores. Aviso interno (no se imprime) de los conceptos con solo una o dos personas de un sexo.
+- Recordatorio de obligaciones según plantilla: registro, justificación, información anual a la plantilla sobre su derecho y periodo y destinatarios del informe de brecha.
 - Exportación CSV e informe en PDF desde el navegador.
 
 > Herramienta de apoyo, no asesoramiento jurídico. Referencia: Real Decreto-ley 39/2026 ([BOE-A-2026-24121](https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24121.pdf)), convalidado el 26/11/2026 por la Diputación Permanente del Congreso según la prensa ([Noticias Obreras](https://noticiasobreras.es/2026/11/aval-unanime-a-las-mejoras-salariales-y-los-nuevos-derechos-laborales-en-la-diputacion-permanente/)); publicación del acuerdo en el BOE sin verificar a 28/11/2026. Lee las [decisiones de interpretación](docs/SPEC.md#decisiones-de-interpretación-revisar-con-asesoría-laboral).

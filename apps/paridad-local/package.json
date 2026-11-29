@@ -1,6 +1,6 @@
 {
   "name": "paridad-local",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "Registro retributivo e indicadores de brecha de género calculados en el navegador",

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Umbral Claro · Umbral CBAM de 50 toneladas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top no-print">
+    <p class="brand">Umbral Claro</p>
+    <p class="privacy">Tu fichero no sale de este equipo: sin envíos ni almacenamiento.</p>
+  </header>
+
+  <main id="contenido">
+    <section class="intro no-print" aria-labelledby="t-carga">
+      <h1 id="t-carga">Suma la masa CBAM de tus importaciones frente al umbral de 50 toneladas</h1>
+      <p>Carga un CSV de importaciones. En tu navegador se suma, por importador y año natural, la masa neta que cuenta para el umbral anual del Mecanismo de Ajuste en Frontera por Carbono (art. 2 bis y anexo VII.1 del Reglamento (UE) 2023/956, modificado por el Reglamento (UE) 2025/2083), con la fila que hace pasar de 50 000 kg.</p>
+      <div class="warning">
+        <p><strong>Herramienta de apoyo: solo dice cuánta masa computable suman las filas que aportas.</strong></p>
+        <ul id="limites"></ul>
+      </div>
+      <div id="zona" class="drop">
+        <div class="actions">
+          <label>Fichero CSV (máximo 20 MB y 100 000 filas)
+            <input type="file" id="fichero" accept=".csv,.tsv,.txt,text/csv,text/plain">
+          </label>
+          <label>Separador decimal de «masa_neta_kg»
+            <select id="decimal" aria-describedby="ayuda-decimal">
+              <option value=",">Coma (1250,5)</option>
+              <option value=".">Punto (1250.5)</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" id="ayuda-decimal">Sin separador de miles. Con coma decimal, «1,000» se lee como 1 kg; con punto decimal, «1.000» se lee como 1 kg.</p>
+        <div class="actions">
+          <button type="button" id="ejemplo">Probar con ejemplo ficticio</button>
+          <button type="button" id="plantilla" class="secondary">Descargar plantilla CSV</button>
+        </div>
+        <p class="hint">También puedes arrastrar el fichero aquí. No incluyas nombres ni otros datos personales que no hagan falta.</p>
+      </div>
+      <p id="estado" role="status"></p>
+      <div id="errores" role="alert"></div>
+      <details>
+        <summary>Formato del fichero (propio de esta herramienta)</summary>
+        <p>CSV con cabecera; separador «;», «,» o tabulador; comillas dobles; UTF-8, UTF-16 con BOM o Windows-1252.</p>
+        <ul>
+          <li><code>importador</code> (obligatoria): EORI o código propio; se agrupa tal cual, sin distinguir mayúsculas.</li>
+          <li><code>fecha_despacho</code> (obligatoria): <code>AAAA-MM-DD</code> o <code>DD/MM/AAAA</code>; fecha real, desde el año 2000 y no posterior a hoy.</li>
+          <li><code>codigo_nc</code> (obligatoria): 8 o 10 cifras; admite espacios y puntos.</li>
+          <li><code>pais_origen</code> (obligatoria): dos letras (ISO 3166-1; también EU, XI, XC, XL y EA).</li>
+          <li><code>masa_neta_kg</code> (obligatoria): 0 o más, máximo 3 decimales, sin separador de miles.</li>
+          <li><code>referencia</code> (opcional): documento y partida.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Códigos del anexo I que computan</summary>
+        <p class="hint">Se compara por el comienzo del código.</p>
+        <div id="codigos"></div>
+      </details>
+    </section>
+
+    <div id="resultados" hidden>
+      <section class="card" aria-labelledby="t-resumen">
+        <h2 id="t-resumen">Informe de masa frente al umbral<span class="print-only"> · Umbral Claro</span></h2>
+        <dl id="resumen" class="stats"></dl>
+        <div id="avisos"></div>
+        <div class="actions no-print">
+          <button type="button" id="imprimir">Imprimir informe</button>
+          <button type="button" id="csv-resumen" class="secondary">Descargar resumen (CSV)</button>
+          <button type="button" id="csv-detalle" class="secondary">Descargar detalle (CSV)</button>
+          <button type="button" id="borrar" class="secondary">Borrar datos</button>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="t-grupos">
+        <h2 id="t-grupos">Resultado por importador y año</h2>
+        <div id="grupos"></div>
+      </section>
+      <section class="card" aria-labelledby="t-rechazadas">
+        <h2 id="t-rechazadas">Filas rechazadas</h2>
+        <div id="rechazadas"></div>
+      </section>
+      <section class="card" aria-labelledby="t-repetidas">
+        <h2 id="t-repetidas">Referencias repetidas</h2>
+        <div id="repetidas"></div>
+      </section>
+      <section class="card" aria-labelledby="t-filas">
+        <h2 id="t-filas">Filas válidas</h2>
+        <p class="hint">En pantalla y en papel sale la página visible; el CSV de detalle lleva todas las filas.</p>
+        <div id="filas"></div>
+        <nav class="pager no-print" aria-label="Páginas de filas">
+          <button type="button" id="primera" class="secondary">Primera</button>
+          <button type="button" id="anterior" class="secondary">Anterior</button>
+          <button type="button" id="siguiente" class="secondary">Siguiente</button>
+          <button type="button" id="ultima" class="secondary">Última</button>
+        </nav>
+        <p id="pagina" role="status"></p>
+      </section>
+      <section class="card" aria-labelledby="t-limites">
+        <h2 id="t-limites">Límites y reglas aplicadas</h2>
+        <ul id="limites-informe"></ul>
+        <h3>Fuentes</h3>
+        <ul id="fuentes"></ul>
+      </section>
+    </div>
+    <noscript><p>Esta herramienta necesita JavaScript.</p></noscript>
+  </main>
+
+  <script src="src/read.js"></script>
+  <script src="src/review.js"></script>
+  <script src="src/export.js"></script>
+  <script src="src/sample.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

@@ -324,7 +324,8 @@ test('avisos: caracteres, longitudes, fecha pasada y dirección', () => {
   only({ date: '1/12/2026' }, /ausente o ilegible/);
   const address = (inner) => ({ txs: [transfer({ extra: `<UltmtCdtr><PstlAdr>${inner}</PstlAdr></UltmtCdtr>` })] });
   const free = '<AdrLine>Calle Inventada 1</AdrLine><AdrLine>Villaficticia</AdrLine>';
-  only(address(free), /aplazó el 9\/9\/2026.*no hay fecha nueva publicada/);
+  only(address(free), /en septiembre de 2026.*por fijar \(EPC153-22 v2\.2\)/);
+  assert.doesNotMatch(warnings(address(free))[0], /9\/9/);
   only(address(`<Ctry>ES</Ctry>${free}`), /AdrLine/);
   assert.deepEqual(run(message(address(`<TwnNm>Villa</TwnNm><Ctry>ES</Ctry>${free}`))).findings, []);
   assert.deepEqual(run(message(address('<StrtNm>Calle</StrtNm>'))).findings, []);
@@ -451,13 +452,110 @@ test('identificador de acreedor ilegible, aunque haya otro válido en el lote', 
   }
 });
 
-test('AT-02 español: sin espacios ni signos', () => {
-  for (const bad of ['ES81   B00000000', ' ES81000B00000000 ', 'ES81###B00000000', 'ES81000B0000 0000',
-    '\nES81000B00000000', 'ES81000B00000000\u00a0', 'ES81000B-00000000', '.ES81000B00000000']) {
-    assert.equal(checkCreditorId(bad)?.level, 'error', JSON.stringify(bad));
-    assert.ok(errors({ version: 'pain.008.001.02', creditor: bad }).length === 1, JSON.stringify(bad));
-  }
+test('CA11: identificador de acreedor sin distinguir mayúsculas ni espacios; signos nacionales fuera del dígito', () => {
   assert.equal(checkCreditorId('es81000b00000000'), null);
+  for (const version of ['pain.008.001.02', 'pain.008.001.08']) {
+    const check = (creditor) => run(message({ version, creditor }));
+    for (const spaced of [' ES81000B00000000 ', 'ES81 000 B000 00000', 'es81 000b0000 0000']) {
+      assert.equal(checkCreditorId(spaced).level, 'aviso', spaced);
+      const r = check(spaced);
+      assert.equal(r.counts.error, 0, spaced);
+      one(lines(r, 'aviso'), /CdtrSchmeId: .*lleva espacios/);
+    }
+    for (const signs of ['ES81000B-00000000', 'ES81000.B00000000']) {
+      assert.deepEqual(check(signs).counts, { error: 0, aviso: 1 }, signs);
+      assert.match(checkCreditorId(signs).message, /^longitud 17/);
+    }
+    // Un signo fuera del juego SEPA sigue dando su propio aviso de caracteres.
+    assert.deepEqual(check('ES81000B00000000\u00a0').counts, { error: 0, aviso: 2 });
+    // El sufijo vacío, los signos en las posiciones 1 a 7, otro espacio en blanco delante y el dígito malo siguen siendo error.
+    for (const bad of ['ES81   B00000000', 'ES81###B00000000', '\nES81000B00000000', '.ES81000B00000000', 'ES81000---', 'ES82 000B-00000000']) {
+      assert.equal(checkCreditorId(bad)?.level, 'error', JSON.stringify(bad));
+      assert.equal(check(bad).counts.error, 1, JSON.stringify(bad));
+    }
+    assert.match(lines(check('DE98 ZZZ 09999999999'), 'aviso')[0], /lleva espacios.*no es español/);
+  }
+  // Antes «E S…» era aviso (no se reconocía como español): en .02 no pasa a error.
+  assert.deepEqual(run(message({ version: 'pain.008.001.02', creditor: 'E S82000B00000000' })).counts, { error: 0, aviso: 1 });
+  assert.deepEqual(run(message({ version: 'pain.008.001.08', creditor: 'E S82000B00000000' })).counts, { error: 1, aviso: 0 });
+});
+
+// --- Reglas de las guías del EPC (v0.2): error en .09 y .08, aviso en .03 y .02 ---
+
+const VERSIONS = ['pain.001.001.03', 'pain.001.001.09', 'pain.008.001.02', 'pain.008.001.08'];
+
+// El mensaje solo produce los hallazgos esperados, con la gravedad que toca a su versión.
+function guideRule(version, o, ...fields) {
+  const r = run(message({ version, ...o }));
+  const level = /0[89]$/.test(version) ? 'error' : 'aviso';
+  assert.deepEqual(r.findings.map((f) => `${f.level} ${f.lote ?? '-'} ${f.field.split('/').at(-1)}`),
+    fields.map((field) => `${level} ${field}`), `${version} ${JSON.stringify(o).slice(0, 200)}`);
+}
+
+test('CA8: sin NbOfTxs o CtrlSum', () => {
+  for (const version of VERSIONS) {
+    guideRule(version, { sum: null, batchSum: '10.00' }, '- CtrlSum');
+    guideRule(version, { batchSum: null }, '1 CtrlSum');
+    guideRule(version, { batchNb: null }, '1 NbOfTxs');
+    // La cabecera sin NbOfTxs ya era error en todas las versiones.
+    one(errors({ version, nb: null, batchNb: '1' }), /^-\.- NbOfTxs: Falta/);
+  }
+});
+
+test('CA9: fecha de ejecución o cobro ausente o ilegible; la pasada sigue siendo aviso', () => {
+  for (const version of VERSIONS) {
+    const name = version.startsWith('pain.008') ? 'ReqdColltnDt' : 'ReqdExctnDt';
+    for (const date of [null, '', '1/12/2026', '2026-02-30']) guideRule(version, { date }, `1 ${name}`);
+    const past = run(message({ version, date: '2020-01-01' }));
+    assert.deepEqual(past.counts, { error: 0, aviso: 1 }, version);
+  }
+});
+
+test('CA10: barras en MsgId, PmtInfId, EndToEndId y MndtId', () => {
+  for (const version of VERSIONS) {
+    const dd = version.startsWith('pain.008');
+    for (const bad of ['/A', 'A/', 'A//B', '/']) {
+      guideRule(version, { msgId: bad }, '- MsgId');
+      guideRule(version, { txs: [(dd ? debit : transfer)({ e2e: bad })] }, '1 EndToEndId');
+      if (dd) guideRule(version, { txs: [debit({ mandate: bad })] }, '1 MndtId');
+      const r = run(message({ version }).replace('>L-1<', `>${bad}<`));
+      assert.deepEqual(r.findings.map((f) => [f.level, f.field]), [[/0[89]$/.test(version) ? 'error' : 'aviso', 'PmtInfId']]);
+    }
+    guideRule(version, { msgId: 'A/B/C', txs: [(dd ? debit : transfer)({ e2e: 'R/1' })] });
+  }
+});
+
+test('CA12: importe máximo 999999999,99', () => {
+  for (const version of VERSIONS) {
+    const tx = version.startsWith('pain.008') ? debit : transfer;
+    const amount = (value) => ({ sum: value, txs: [tx({ amount: value })] });
+    guideRule(version, amount('999999999.99'));
+    guideRule(version, amount('1000000000.00'), '1 InstdAmt');
+  }
+});
+
+test('CA13: dirección híbrida con más de dos AdrLine o alguna de más de 70 caracteres', () => {
+  const address = (party, ...free) => `<${party}><PstlAdr><TwnNm>Villa</TwnNm><Ctry>ES</Ctry>${free.map((l) => `<AdrLine>${l}</AdrLine>`).join('')}</PstlAdr></${party}>`;
+  const long = 'L'.repeat(70);
+  for (const version of VERSIONS) {
+    const own = version.startsWith('pain.008') ? 'Cdtr' : 'Dbtr';
+    const other = own === 'Cdtr' ? 'Dbtr' : 'Cdtr';
+    for (const party of [own, other]) {
+      // La parte del lote va en su propio elemento; la contraparte, en el de la operación.
+      const check = (...free) => run(message({ version }).replace(`<${party}><Nm>`,
+        `<${party}>${address(party, ...free).slice(party.length + 2, -(party.length + 3))}<Nm>`));
+      assert.deepEqual(check(long, long).findings, [], `${version} ${party}`);
+      for (const free of [['a', 'b', 'c'], [`${long}L`]]) {
+        const r = check(...free);
+        assert.deepEqual(r.counts, { error: 0, aviso: 1 }, `${version} ${party}`);
+        assert.match(r.findings[0].message, /híbrida: .*dos líneas libres \(AdrLine\) de 70/);
+      }
+    }
+    // La fuente solo respalda el límite en ordenante/beneficiario y deudor/acreedor.
+    const tx = version.startsWith('pain.008') ? debit : transfer;
+    const xml = message({ version, txs: [tx()] }).replace('<PmtId>', `${address('UltmtDbtr', 'a', 'b', 'c')}<PmtId>`);
+    assert.deepEqual(run(xml).findings, [], version);
+  }
 });
 
 test('XML: declaración, instrucciones de proceso, atributos y nombres estrictos', () => {

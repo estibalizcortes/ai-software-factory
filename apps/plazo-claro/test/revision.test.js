@@ -139,4 +139,5 @@ test('N4 (CA24): una fila multilínea en las llamadas, también la cabecera, dej
   const other = analyze({ calls: { ...read(calls([{ att: 1 }])), name: 'l.csv' }, cases: { ...read('clave;presentado;tipo;x\nK;2027-01-04 10:00;general;"a\nb"\n'), name: 'c.csv' } });
   assert.equal(total(other, 'I1').verdict, 'cumple en las tres');
   assert.match(P.indicatorsCsv(other), /Nota;"?c\.csv: Columnas desconocidas/);
+  assert.deepEqual([other.multiline, other.multilineCases], [0, 1]); // CA27
 });

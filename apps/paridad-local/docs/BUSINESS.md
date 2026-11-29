@@ -55,10 +55,10 @@ La competencia gratuita y de bajo coste es real: el producto no puede venderse c
 
 ## Cuestiones legales
 - **RGPD / LOPDGDD:** los salarios por persona son datos personales aun con código (seudonimización). La empresa es responsable; si el proveedor no recibe datos, en principio no actúa como encargado (confirmar, en especial si da soporte con ficheros). El informe en grupos pequeños puede identificar salarios: limitar acceso y aplicar minimización.
-- **Art. 28.2 ET y art. 10 RD 902/2020:** la posible identificación no anula el derecho de información; el uso de datos ajenos se limita a la igualdad retributiva. El aviso de «menos de tres personas» es un criterio prudente propio, no legal.
+- **Art. 28.2 ET y art. 10 RD 902/2020:** la posible identificación no anula el derecho de información; el uso de datos ajenos se limita a la igualdad retributiva. El aviso de «menos de tres personas», en la comparación total y en cada concepto, es un criterio prudente propio, no legal.
 - **Responsabilidad:** condiciones de venta con alcance de «herramienta de apoyo» y limitación de responsabilidad, redactadas por un profesional.
 - **Marca:** «Paridad Local» es un nombre de trabajo; falta búsqueda en OEPM/EUIPO.
-- **Verificación pendiente:** los arts. 5, 6, 10, 11 y las transitorias se cotejaron mediante lectura automatizada del PDF del BOE; falta revisión humana.
+- **Verificación pendiente:** los arts. 5, 6, 10, 11 y las transitorias se cotejaron mediante lectura automatizada del PDF del BOE; falta revisión humana. En particular, que las medias por sexo deban desglosarse por complemento (art. 10.1) y qué periodo cubre el primer informe son interpretaciones por confirmar.
 
 ## Antes de vender
 Revisión laboralista · publicación en el BOE del acuerdo de convalidación · búsqueda de marca · condiciones y facturación · canal de entrega · prueba en Safari real y con ficheros de Excel real.

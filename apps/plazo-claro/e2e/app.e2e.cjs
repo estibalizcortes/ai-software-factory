@@ -67,6 +67,7 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   assert.doesNotMatch(await text(page, 'body'), /cumple la ley/i);
   ok('revisa el ejemplo inventado con el teclado desde file://');
 
+  assert.doesNotMatch(await text(page, '#resultados'), /pueden haber absorbido casos/);
   assert.deepEqual(await page.$$eval('input, select, textarea', (nodes) => nodes.filter((n) => !n.labels.length).map((n) => n.id)), []);
   assert.equal(await page.locator('table:not(:has(caption))').count(), 0);
   assert.equal(await page.locator('thead th:not([scope="col"]), tbody th:not([scope="row"])').count(), 0);
@@ -216,6 +217,10 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   assert.match(await text(page, '#resumen'), /lento\.csv/);
   await page.uncheck('#abandonos');
   ok('una opción cambiada durante la lectura no muestra cifras antiguas');
+
+  await upload(page, ['casos-multilinea.csv', 'clave;presentado;tipo;nota\nK;2027-01-04 10:00;general;"a\nb"\n']);
+  for (const selector of ['#plazos', '#hallazgos']) assert.match(await text(page, selector), /casos que ocupan varias líneas \(1\)[\s\S]*absorbido casos/);
+  ok('CA27: las filas de varias líneas de casos se avisan en «Plazos» y en «Hallazgos»');
 
   await page.click('#borrar');
   await noResults(page);

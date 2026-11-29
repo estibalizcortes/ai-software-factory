@@ -10,8 +10,8 @@ nunca modifica el fichero. Usuarios: pymes, asociaciones y gestorías.
 |---|----------|
 | CA1 | Lector XML propio y pequeño: elementos, atributos, prefijos de espacio de nombres, texto, comentarios, CDATA, entidades predefinidas y numéricas. Rechaza DOCTYPE y entidades externas, XML mal formado (con número de línea), profundidad excesiva y ficheros de más de 20 MB. UTF-8 (con o sin BOM) e ISO-8859-1 declarada. |
 | CA2 | Detecta tipo y versión: pain.001.001.03, pain.001.001.09, pain.008.001.02 y pain.008.001.08. Cualquier otra cosa se rechaza con un mensaje claro. Nunca se presenta como correcto algo que no se ha podido revisar. |
-| CA3 | Errores: IBAN inválido (mod 97 y longitud por país); `NbOfTxs` y `CtrlSum` de cabecera y de lote que no cuadran (aritmética con `BigInt`); importe no positivo, con más de 2 decimales o en moneda distinta de EUR; `EndToEndId` ausente o repetido; campos obligatorios ausentes (`MsgId`, `CreDtTm`, nombre de ordenante/acreedor/deudor, cuentas y, en adeudos, `MndtId`, `DtOfSgntr` e identificador de acreedor); BIC con formato inválido si aparece; identificador de acreedor español (AT-02) con dígito de control incorrecto. |
-| CA4 | Avisos (no errores): caracteres fuera del juego latino básico SEPA; longitudes superadas (`MsgId`/`EndToEndId`/`MndtId` 35, nombre 70); fecha de ejecución o cobro ya pasada; dirección solo no estructurada (`AdrLine` sin `TwnNm` y `Ctry`), indicando que el EPC aplazó el 9/9/2026 la exigencia de dirección estructurada o híbrida y que no hay fecha nueva publicada. Lo dudoso es aviso y queda anotado abajo. No se afirma validación XSD ni aceptación del banco. |
+| CA3 | Errores: IBAN inválido (mod 97 y longitud por país); `NbOfTxs` y `CtrlSum` de cabecera y de lote que no cuadran (aritmética con `BigInt`); importe no positivo, con más de 2 decimales o en moneda distinta de EUR; `EndToEndId` ausente o repetido; campos obligatorios ausentes (`MsgId`, `CreDtTm`, nombre de ordenante/acreedor/deudor, cuentas y, en adeudos, `MndtId`, `DtOfSgntr` e identificador de acreedor); BIC con formato inválido si aparece; identificador de acreedor español (AT-02) con dígito de control incorrecto. La v0.2 lo amplía o matiza en CA8-CA12. |
+| CA4 | Avisos (no errores): caracteres fuera del juego latino básico SEPA; longitudes superadas (`MsgId`/`EndToEndId`/`MndtId` 35, nombre 70); fecha de ejecución o cobro ya pasada; dirección solo no estructurada (`AdrLine` sin `TwnNm` y `Ctry`), indicando que el EPC decidió en septiembre de 2026 aplazar la exigencia de dirección estructurada o híbrida y que la nueva fecha está por fijar (texto según CA13). Lo dudoso es aviso y queda anotado abajo. No se afirma validación XSD ni aceptación del banco. |
 | CA5 | Interfaz: cargar fichero o probar un ejemplo ficticio con errores a propósito; resumen (tipo, ordenante, número de operaciones, total, veredicto); hallazgos con ubicación (lote, operación, `EndToEndId`); tabla de operaciones paginada; exportación de operaciones y hallazgos a CSV (`;`, coma decimal, protegido contra inyección de fórmulas, también tras separadores internos); imprimir informe; borrar datos. Al cargar otro fichero o fallar no quedan resultados anteriores. |
 | CA6 | Sin red ni almacenamiento (comprobado en E2E), el contenido del XML nunca se interpreta como HTML, teclado, etiquetas, cabeceras de tabla, errores anunciados, sin desbordamiento horizontal a 375 px, funciona desde `file://`. |
 | CA7 | 10 000 operaciones se analizan en menos de 3 s; ningún fichero malicioso razonable cuelga el lector (sin expresiones regulares catastróficas ni recursión sin límite). |
@@ -38,7 +38,21 @@ reglas nuevas son avisos y nada que antes fuera aviso pasa a error.
 Antes de programar cada regla se lee su texto en la fuente; si no la respalda, no se endurece y
 se anota aquí.
 
+#### Resultado del cotejo (29/11/2026)
+
+| # | Texto de la fuente | Aplicación |
+|---|--------------------|------------|
+| CA8 | `NbOfTxs` (1.4, 2.4) y `CtrlSum` (1.5, 2.5): multiplicidad 1..1 en ambas guías; «1..1 element is mandatory and must be present exactly once» (§1.3) | Como está escrito |
+| CA9 | `ReqdExctnDt` (EPC132-08, 2.17) y `ReqdColltnDt` (EPC130-08, 2.18): 1..1 | Como está escrito |
+| CA10 | §1.4, referencias e identificadores: «Content must not start or end with a '/'», «Content must not contain '//'s». [EPC230-15 v2.0](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2023-02/EPC230-15%20v2.0%20Clarification%20Paper%20on%20the%20Use%20of%20Slashes%20in%20References%20Identifications%20and%20Identifiers.pdf) marca los cuatro elementos | Como está escrito |
+| CA11 | EPC130-08, §1.5.2: «The data element is case and space insensitive»; «Take the country-specific part, positions 8 to 35, and delete all non-alphanumeric characters» | «Espacio» es solo U+0020 (tabuladores y saltos de línea no se quitan). Los signos en las posiciones 1 a 7 siguen siendo error, como antes. En .02 no pasa a error nada que antes fuera aviso |
+| CA12 | `InstdAmt` (EPC132-08, 2.95; EPC130-08, 2.98): «Amount must be 0.01 or more and 999999999.99 or less» | Como está escrito |
+| CA13 | `AdrLine` de ordenante/beneficiario y acreedor/deudor: 0..2, 1..70, «Up to two occurrences are allowed»; EPC153-22 v2.2, híbrida: «up to two occurrences of 70 characters»; aplazamiento: «the EPC decision taken in September 2026 to delay the planned November 2026 end date» | **Recortado:** el límite solo se aplica a la dirección de `Dbtr` y `Cdtr`; no se ha encontrado respaldo para `UltmtDbtr`, `UltmtCdtr`, `InitgPty` ni entidades |
+
 ## Reglas aplicadas
+
+«.09/.08» son pain.001.001.09 y pain.008.001.08; «.03/.02», pain.001.001.03 y pain.008.001.02.
+Cuando la gravedad depende de la versión se indica como «.09/.08 · .03/.02».
 
 | Comprobación | Gravedad |
 |--------------|----------|
@@ -46,20 +60,25 @@ se anota aquí.
 | IBAN de un país que no está en la tabla de longitudes | Aviso |
 | Falta el IBAN de la cuenta del ordenante/acreedor (lote) o de la contraparte (operación) | Error |
 | BIC (`BIC`, `BICFI`, `BICOrBEI`, `AnyBIC`) con formato inválido | Error |
-| `NbOfTxs` de cabecera ausente o distinto del recuento; el de lote, si está, distinto | Error |
+| `NbOfTxs` de cabecera ausente | Error |
+| `NbOfTxs` de cabecera o lote distinto del recuento | Error |
 | `CtrlSum` presente que no cuadra, no es un número o no se puede comprobar | Error |
-| `CtrlSum` de cabecera o lote, o `NbOfTxs` de lote, ausente | Aviso |
+| `CtrlSum` de cabecera o lote, o `NbOfTxs` de lote, ausente (CA8) | Error · Aviso |
 | Importe ausente, ilegible, ≤ 0, con más de 2 decimales o sin `Ccy="EUR"` | Error |
+| Importe superior a 999999999,99 (CA12) | Error · Aviso |
 | `EndToEndId` ausente o repetido en el fichero | Error |
 | `EndToEndId` repetido con valor `NOTPROVIDED` | Aviso |
+| `MsgId`, `PmtInfId`, `EndToEndId` o `MndtId` que empieza o acaba en «/» o contiene «//» (CA10) | Error · Aviso |
 | `MsgId`, `CreDtTm`, nombres y, en adeudos, `MndtId`, `DtOfSgntr` e identificador de acreedor ausentes | Error |
 | `CreDtTm` o `DtOfSgntr` que no son una fecha válida | Error |
-| Identificador de acreedor `ES…` con espacios o signos, o con dígito de control incorrecto | Error |
-| Identificador de acreedor `ES…` de longitud distinta de 16, o de otro país (dígito no comprobado) | Aviso |
-| Fecha de ejecución o cobro ausente, ilegible o pasada | Aviso |
-| Caracteres fuera de `a-z A-Z 0-9 / - ? : ( ) . , ' +` y espacio | Aviso |
+| Fecha de ejecución o cobro ausente o ilegible (CA9) | Error · Aviso |
+| Fecha de ejecución o cobro pasada | Aviso |
+| Identificador de acreedor `ES…`: posiciones 1 a 7 que no son «ES», dos cifras y tres letras o cifras, parte nacional sin letras ni cifras o dígito de control incorrecto (CA11) | Error (en .02, aviso si solo se reconoce como `ES` tras quitar espacios) |
+| Identificador de acreedor con espacios (se quitan antes de validar), `ES…` de longitud distinta de 16 (sin contar espacios) o de otro país (dígito no comprobado) | Aviso |
+| Caracteres fuera de `a-z A-Z 0-9 / - ? : ( ) . , \' +` y espacio | Aviso |
 | Longitudes máximas superadas | Aviso |
 | Dirección con `AdrLine` sin `TwnNm` y `Ctry` | Aviso |
+| Dirección híbrida de `Dbtr` o `Cdtr` con más de dos `AdrLine` o alguna de más de 70 caracteres (CA13) | Aviso |
 | Elemento repetido en un campo que se revisa | Error |
 | Lote o fichero sin operaciones; falta `GrpHdr` | Error |
 | Lote u operación fuera de su sitio, elemento de otro espacio de nombres o inesperado junto a los lotes | Error |
@@ -70,23 +89,27 @@ se anota aquí.
 
 ## Pendiente de verificar contra las guías del EPC / ISO 20022
 
-No se han podido consultar fuentes externas al programar. Contrastar antes de endurecer o relajar:
+El cotejo de la v0.2 se limita a las reglas CA8-CA13. Contrastar antes de endurecer o relajar:
 
-1. **Tabla de longitudes de IBAN** (países SEPA, en `src/sepa.js`): contrastar con el IBAN Registry de SWIFT y la lista de países del EPC.
-2. **Patrón de BIC:** se aplica el de ISO 9362:2014 a todas las versiones; el de los esquemas antiguos es más estricto.
-3. **`CtrlSum` y `NbOfTxs` opcionales:** su ausencia es aviso.
-4. **`ReqdExctnDt` / `ReqdColltnDt` ausentes o ilegibles:** aviso, aunque el esquema ISO probablemente los exige.
+1. **Lectura de las fuentes:** automatizada, parcial y sin cotejo humano. De EPC132-08 se leyeron los primeros 100 000
+   caracteres de unos 337 000, y de EPC130-08, 200 000 de unos 214 000; las citas conviene cotejarlas en el PDF.
+2. **Tabla de longitudes de IBAN** (países SEPA, en `src/sepa.js`): contrastar con el IBAN Registry de SWIFT y la lista de países del EPC.
+3. **Patrón de BIC:** se aplica el de ISO 9362:2014 a todas las versiones; el de los esquemas antiguos es más estricto.
+4. **Versiones .03/.02:** no se han leído sus guías ni su esquema; la ausencia de `CtrlSum`, `NbOfTxs` de lote o fecha sigue siendo aviso.
 5. **`NOTPROVIDED`** repetido: aviso, por ser el valor convencional cuando no hay referencia.
 6. **Unicidad de `EndToEndId`:** se exige en todo el fichero (criterio del producto); el esquema no lo impone.
-7. **Decimales:** `10.000` se marca como error aunque su valor tenga cero céntimos.
-8. **Identificador de acreedor:** algoritmo mod 97-10 sin las posiciones 5–7 y longitud española de 16; los de otros países no se comprueban.
+7. **Decimales:** las guías limitan `InstdAmt` a dos decimales; que `10.000` (cero céntimos) sea error es criterio del producto.
+8. **Identificador de acreedor:** la longitud española de 16 no está cotejada. La guía da un algoritmo general, pero el dígito de otros países no se comprueba. «The Creditor Business Code cannot contain spaces» convive con «case and space insensitive»: se quitan todos los espacios, también en las posiciones 5 a 7, y se avisa.
 9. **Juego de caracteres y longitudes:** aviso, porque cada banco puede admitir caracteres adicionales.
-10. **Aplazamiento de la dirección estructurada (9/9/2026):** dato facilitado en el encargo, no comprobado en la fuente.
+10. **Fecha de la dirección estructurada o híbrida:** las guías 2025 v1.0 aún dicen «As of 22 November 2026, only the use of structured and hybrid addresses will be allowed»; se sigue EPC153-22 v2.2, posterior, que deja la fecha por fijar. Revisar cuando el EPC la publique.
 11. **Versiones .03/.02 frente a .09/.08:** no se comprueba que cada elemento corresponda a la versión declarada (por ejemplo `BIC` frente a `BICFI`).
 
 ## No se comprueba
 
 Esquema XSD (orden, tipos, cardinalidades ni elementos no reconocidos dentro de operaciones o bloques
-internos, tampoco en la cabecera), `PmtInfId`, `PmtMtd`, `ChrgBr`, `SvcLvl`, `LclInstrm`, `SeqTp`, importe máximo, fecha de
-firma frente a fecha de cobro, plazos de presentación, datos del presentador, titularidad o existencia
-de las cuentas ni reglas propias de cada banco.
+internos, tampoco en la cabecera; los elementos vacíos solo en los campos que se revisan), presencia,
+longitud y unicidad de `PmtInfId` (solo caracteres y barras), barras en otras referencias
+(por ejemplo `InstrId`), máximo de dos decimales escritos en `CtrlSum`, límite de líneas de dirección
+fuera de la dirección híbrida de `Dbtr` y `Cdtr`, `PmtMtd`, `ChrgBr`, `SvcLvl`, `LclInstrm`, `SeqTp`,
+fecha de firma frente a fecha de cobro, plazos de presentación, datos del presentador, titularidad o
+existencia de las cuentas ni reglas propias de cada banco.

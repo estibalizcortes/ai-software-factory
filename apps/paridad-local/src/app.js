@@ -53,13 +53,17 @@
       stat('Umbral de justificación', threshold === null ? 'Sin umbral' : `${threshold} %`, `Plantilla: ${headcount}`),
     );
 
-    const items = ['Llevar el registro retributivo de toda la plantilla, incluida la dirección.'];
+    const items = ['Llevar el registro retributivo de toda la plantilla, incluida la dirección.',
+      'Informar al menos una vez al año a todo el personal de su derecho a solicitar y recibir información retributiva y del procedimiento para ejercerlo (art. 10.3 del RD 902/2020).'];
     items.push(threshold === null
       ? 'Con menos de 50 personas no se aplica el umbral de justificación en el registro.'
       : `Justificar en el registro las diferencias de media o mediana del ${threshold} % o más.`);
     items.push(report.required
-      ? `Informe de brecha ${report.every}; el primero, antes del ${date(report.first)}.`
+      ? `Informe de brecha ${report.every}, respecto ${report.covers} (art. 11.3 del RD 902/2020); el primero, antes del ${date(report.first)}.`
       : 'Con menos de 50 personas no hay informe de brecha periódico.');
+    if (report.required) {
+      items.push('Facilitar el indicador g) del informe a todas las personas trabajadoras y a su representación legal (art. 11.4 del RD 902/2020).');
+    }
     if (headcount !== analysis.rowCount) {
       items.push(`Atención: la plantilla declarada (${headcount}) no coincide con las filas del fichero (${analysis.rowCount}).`);
     }
@@ -154,6 +158,7 @@
   }
 
   function render() {
+    if (!data) return; // ocultar el campo con foco durante una carga dispara su «change»
     const headcount = Math.floor(Number($('plantilla-total').value));
     analysis = P.analyze(data, { headcount: headcount > 0 ? headcount : undefined });
     renderSummary();
@@ -228,19 +233,23 @@
       window.print();
     });
     $('respuesta').replaceChildren(
-      r.identifiable ? el('p', { class: 'warning no-print' },
-        'Aviso interno: hay menos de tres personas de algún sexo en la comparación y la media puede revelar un salario concreto. Revisa la confidencialidad con tu delegado de protección de datos antes de entregarla.') : '',
+      r.small.length ? el('div', { class: 'warning no-print' },
+        el('p', {}, 'Aviso interno: estas medias son de menos de tres personas y pueden revelar un salario concreto. Revisa la confidencialidad con tu delegado de protección de datos antes de entregar la respuesta.'),
+        el('ul', {}, ...r.small.map((s) => el('li', {},
+          `${s.label}${s.key.startsWith('extrasalarial:') ? ' (extrasalarial)' : ''}: ${s.n} ${s.n === 1 ? s.sex : plural(s.sex)}`)))) : '',
       el('article', { class: 'letter' },
         el('h3', {}, 'Respuesta a la solicitud de información retributiva'),
         el('p', {}, `${$('empresa').value || 'Empresa'} · Persona solicitante: ${r.id}`),
         el('p', {}, `Solicitud recibida el ${date(requested)}. Plazo máximo de respuesta: ${date(r.deadline)}. Año de referencia: ${$('anio').value || '—'}.`),
         table('Tu retribución', ['Concepto', 'Anual', 'Por hora'],
           [{ rows: r.own.map((c) => [c.label, money(c.annual), money(c.hourly)]) }]),
-        table(`Retribución total media por sexo en ${kind}: ${r.group}`, ['Sexo', 'Personas', 'Media anual', 'Media por hora'],
-          [{ rows: ['mujer', 'hombre'].map((s) => {
-            const a = r.averages[s];
-            return [s === 'mujer' ? 'Mujeres' : 'Hombres', String(a.n), money(a.annual), money(a.hourly)];
-          }) }]),
+        table(`Retribución media por sexo en ${kind}: ${r.group}`,
+          // Anual y por hora en columnas: la cabecera se repite al imprimir y cada página se entiende sola.
+          ['Concepto', 'Mujeres (n)', 'Mujeres: media anual', 'Mujeres: media por hora',
+            'Hombres (n)', 'Hombres: media anual', 'Hombres: media por hora'],
+          [{ rows: r.averages.map(({ label, annual, hourly }) => [label,
+            ...['mujer', 'hombre'].flatMap((s) => [String(annual[s].n), money(annual[s].mean), money(hourly[s].mean)])]) }]),
+        el('p', {}, 'La retribución total incluye a todas las personas de la comparación; cada concepto se promedia solo entre quienes lo perciben, y (n) indica cuántas son. «—»: no hay ninguna persona de ese sexo con la que calcular la media.'),
         el('p', {}, 'Puedes pedir aclaraciones si la información te parece inexacta o incompleta; se responderán de forma motivada en quince días. Los datos sobre otras personas solo pueden usarse para ejercer el derecho a la igualdad retributiva.'),
         el('p', {}, 'Fecha de entrega: ____________   Firma: ____________')),
       print);

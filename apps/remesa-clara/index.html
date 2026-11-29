@@ -31,7 +31,8 @@
         <ul>
           <li>Versiones admitidas: pain.001.001.03 y .09; pain.008.001.02 y .08.</li>
           <li>Errores: IBAN, BIC, número de operaciones y sumas de control, importes, referencias repetidas, campos obligatorios e identificador de acreedor español.</li>
-          <li>Avisos: caracteres y longitudes, fechas pasadas, direcciones no estructuradas.</li>
+          <li>Solo en las versiones .09 y .08 son además errores (en .03 y .02, avisos): falta de la suma de control o del número de operaciones del lote, fecha de ejecución o cobro ausente o ilegible, referencias que empiezan o acaban en «/» o contienen «//» e importes superiores a 999.999.999,99.</li>
+          <li>Avisos: caracteres y longitudes, fechas pasadas, direcciones no estructuradas o híbridas con líneas de más.</li>
           <li>No valida contra el esquema XSD ni garantiza que tu banco acepte el fichero.</li>
         </ul>
       </details>

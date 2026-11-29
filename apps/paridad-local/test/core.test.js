@@ -176,9 +176,15 @@ test('avisos: basta con que supere el umbral la mediana', () => {
 
 test('obligaciones por tamaño', () => {
   assert.equal(obligations(49).report.required, false);
-  assert.deepEqual(obligations(149).report, { required: true, every: 'cada tres años', first: '2031-06-08' });
+  assert.deepEqual(obligations(149).report,
+    { required: true, every: 'cada tres años', covers: 'de los tres años anteriores', first: '2031-06-08' });
   assert.equal(obligations(150).report.first, '2027-06-08');
   assert.equal(obligations(250).report.every, 'cada año');
+});
+
+test('CA24: periodo que cubre el informe según plantilla', () => {
+  assert.deepEqual([49, 50, 249, 250].map((n) => obligations(n).report.covers),
+    [null, 'de los tres años anteriores', 'de los tres años anteriores', 'del año natural anterior']);
 });
 
 test('la plantilla declarada manda sobre el número de filas', () => {
@@ -194,9 +200,48 @@ test('solicitud de información', () => {
   assert.equal(r.deadline, '2027-01-28');
   assert.equal(r.own[0].annual, 21000);
   assert.equal(r.own[0].hourly, 21);
-  assert.equal(r.averages.hombre.annual, 37000);
-  assert.equal(r.identifiable, true);
+  assert.equal(r.averages[0].annual.hombre.mean, 37000);
   assert.equal(infoRequest(sample(), 'nadie'), null);
+});
+
+// A: tres mujeres y tres hombres. B queda fuera de la comparación.
+const concepts = () => parsePayroll([
+  'id;sexo;grupo;horas;salario_base;pagas_extra;complemento:Noche;complemento:Idiomas;extrasalarial:Dietas',
+  'm1;mujer;A;1000;10000;1000;300;0;0',
+  'm2;mujer;A;2000;20000;1000;500;0;0',
+  'm3;mujer;A;1000;30000;1000;0;0;0',
+  'h1;hombre;A;1000;40000;0;100;200;50',
+  'h2;hombre;A;1000;40000;0;100;400;50',
+  'h3;hombre;A;1000;40000;0;100;0;50',
+  'x;mujer;B;1;999999;9;9;9;9',
+].join('\n'));
+
+test('CA22: medias anual y por hora de cada concepto, entre quienes lo perciben', () => {
+  const { averages } = infoRequest(concepts(), 'm1');
+  assert.deepEqual(averages.map((c) => c.key), ['total', 'salario_base', 'pagas_extra', 'complementos',
+    'complemento:noche', 'complemento:idiomas', 'extrasalariales', 'extrasalarial:dietas']);
+  const row = (key) => averages.find((c) => c.key === key);
+  const of = (key, basis, sex) => [row(key)[basis][sex].n, row(key)[basis][sex].mean];
+  assert.deepEqual(of('salario_base', 'annual', 'mujer'), [3, 20000]);
+  assert.deepEqual(of('salario_base', 'hourly', 'mujer'), [3, (10 + 10 + 30) / 3]);
+  assert.deepEqual(of('complemento:noche', 'annual', 'mujer'), [2, 400]); // m3 no lo percibe
+  assert.deepEqual(of('complemento:noche', 'hourly', 'mujer'), [2, (0.3 + 0.25) / 2]);
+  assert.deepEqual(of('complemento:idiomas', 'annual', 'hombre'), [2, 300]);
+  // Sin perceptoras: null (se muestra «—»), nunca 0.
+  assert.deepEqual(of('complemento:idiomas', 'annual', 'mujer'), [0, null]);
+  assert.deepEqual(of('extrasalarial:dietas', 'hourly', 'mujer'), [0, null]);
+  assert.deepEqual(of('pagas_extra', 'annual', 'hombre'), [0, null]);
+});
+
+test('CA23: nombra cada concepto y sexo con una o dos personas perceptoras', () => {
+  const seen = (data, id) => infoRequest(data, id).small.map((s) => `${s.key}:${s.sex}:${s.n}`);
+  // Tres por sexo en el total y en salario base: no se avisa de ellos, ni de quien tiene cero perceptoras.
+  assert.deepEqual(seen(concepts(), 'm1'),
+    ['complementos:mujer:2', 'complemento:noche:mujer:2', 'complemento:idiomas:hombre:2']);
+  // Comparación total pequeña.
+  assert.deepEqual(seen(sample(), 'p1').filter((s) => s.startsWith('total')), ['total:mujer:2', 'total:hombre:2']);
+  const one = parsePayroll('id;sexo;grupo;horas;salario_base\na;mujer;A;1;10');
+  assert.deepEqual(seen(one, 'a'), ['total:mujer:1', 'salario_base:mujer:1']);
 });
 
 test('agrupación de igual valor', () => {

@@ -57,20 +57,30 @@
 
   const isBic = (bic) => /^[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic);
 
-  // AT-02: los dígitos de control se calculan sin las posiciones 5 a 7 (sufijo).
-  function checkCreditorId(id) {
-    // Se considera español aunque lleve espacios o signos delante: así no se escapa como extranjero.
-    if (!/^[^A-Za-z0-9]*ES/i.test(id)) return { level: 'aviso', message: 'no es español: no se ha comprobado su dígito de control' };
-    if (!/^ES[0-9]{2}[A-Z0-9]+$/i.test(id)) return { level: 'error', message: 'formato no válido: solo letras y cifras, sin espacios ni signos' };
-    const national = id.slice(7);
-    const expected = national && String(98 - mod97(`${national}ES00`)).padStart(2, '0');
-    if (!national || id.slice(2, 4) !== expected) return { level: 'error', message: 'dígito de control incorrecto o identificador incompleto' };
-    return id.length === 16 ? null : { level: 'aviso', message: `longitud ${id.length}; la habitual en España es 16` };
+  // Se considera español aunque lleve signos delante: así no se escapa como extranjero.
+  const SPANISH_ID = /^[^A-Za-z0-9]*ES/i;
+
+  // AT-02 (EPC130-08, 1.5.2): no distingue mayúsculas ni espacios; el dígito de control se calcula
+  // sin las posiciones 5 a 7 (sufijo) y sin los signos de la parte nacional (posición 8 en adelante).
+  function checkCreditorId(raw) {
+    const id = raw.replace(/ /g, '');
+    const warnings = id === raw ? [] : ['lleva espacios, que se han quitado para validarlo'];
+    const error = (message) => ({ level: 'error', message });
+    if (!SPANISH_ID.test(id)) warnings.push('no es español: no se ha comprobado su dígito de control');
+    else {
+      if (!/^ES[0-9]{2}[A-Z0-9]{3}/i.test(id)) return error('formato no válido: «ES», dos dígitos de control y sufijo de tres letras o cifras');
+      const national = id.slice(7).replace(/[^A-Za-z0-9]/g, '');
+      const expected = national && String(98 - mod97(`${national}ES00`)).padStart(2, '0');
+      if (!national || id.slice(2, 4) !== expected) return error('dígito de control incorrecto o identificador incompleto');
+      if (id.length !== 16) warnings.push(`longitud ${id.length}; la habitual en España es 16`);
+    }
+    return warnings.length ? { level: 'aviso', message: warnings.join('; ') } : null;
   }
 
   // Los importes se guardan como BigInt en unidades de 10^-17, el máximo de decimales de ISO 20022.
   const SCALE = 17;
   const UNIT = 10n ** BigInt(SCALE);
+  const MAX_AMOUNT = (99999999999n * UNIT) / 100n; // 999999999,99
 
   function parseDecimal(raw) {
     const text = raw.trim();
@@ -108,6 +118,7 @@
   const NON_SEPA = /[^a-zA-Z0-9/\-?:().,'+ ]/gu;
   const VALUE_ONLY = new Set(['IBAN', 'BIC', 'BICFI', 'BICOrBEI', 'AnyBIC']);
   const MAX_LENGTH = { MsgId: 35, EndToEndId: 35, MndtId: 35 };
+  const SLASH_RULE = new Set(['MsgId', 'PmtInfId', 'EndToEndId', 'MndtId']);
   const PARTIES = new Set(['InitgPty', 'Dbtr', 'Cdtr', 'UltmtDbtr', 'UltmtCdtr']);
   // shortcut: se listan como mucho 50 000 hallazgos de cada gravedad; el recuento sigue siendo exacto.
   const MAX_FINDINGS = 50000;
@@ -120,6 +131,9 @@
       throw new Rejected(`No es un pain.001 (001.03 o 001.09) ni un pain.008 (001.02 o 001.08). Raíz encontrada: «${clip(document.name, 40)}», espacio de nombres «${clip(document.uri || 'ninguno', 80)}».`);
     }
     const ns = document.uri;
+    // Las guías del EPC cotejadas son las de .09 y .08: en .03 y .02 sus reglas solo avisan.
+    const guided = /0[89]$/.test(match[1]);
+    const guideLevel = guided ? 'error' : 'aviso';
     const kind = match[2] || match[3];
     const type = TYPES[kind];
     const main = document.children.filter((c) => c.name === type.initiation && c.uri === ns);
@@ -177,9 +191,15 @@
       // Su contenido es libre (puede usar otros espacios de nombres): se declara sin revisar.
       if (node.name === 'SplmtryData') return report('aviso', at, here, 'Datos suplementarios: no se han revisado.');
       if (STRUCTURAL.has(node.name)) return report('error', at, here, `«${node.name}» en un lugar inesperado: no se ha revisado como lote u operación.`);
-      if (node.name === 'PstlAdr' && node.children.some((c) => c.name === 'AdrLine')
-        && !(optional(node, 'TwnNm', at) && optional(node, 'Ctry', at))) {
-        report('aviso', at, here, 'Dirección solo en líneas libres (AdrLine), sin población (TwnNm) y país (Ctry). El EPC aplazó el 9/9/2026 la exigencia de dirección estructurada o híbrida y no hay fecha nueva publicada.');
+      if (node.name === 'PstlAdr') {
+        const free = node.children.filter((c) => c.name === 'AdrLine');
+        if (free.length) {
+          if (!(optional(node, 'TwnNm', at) && optional(node, 'Ctry', at))) {
+            report('aviso', at, here, 'Dirección solo en líneas libres (AdrLine), sin población (TwnNm) y país (Ctry). El EPC decidió en septiembre de 2026 aplazar la exigencia de dirección estructurada o híbrida y la nueva fecha está por fijar (EPC153-22 v2.2).');
+          } else if ((parentName === 'Dbtr' || parentName === 'Cdtr') && (free.length > 2 || free.some((c) => [...c.text].length > 70))) {
+            report('aviso', at, here, 'Dirección híbrida: el EPC admite como mucho dos líneas libres (AdrLine) de 70 caracteres.');
+          }
+        }
       }
       if (VALUE_ONLY.has(node.name) && node.children.length) {
         return report('error', at, here, `${node.name} contiene elementos en lugar de un valor: no se puede validar.`);
@@ -199,6 +219,9 @@
           report('aviso', at, here, `Caracteres fuera del juego latino básico SEPA (${list.join(' ')}) en «${clip(value)}».`);
         }
       }
+      if (SLASH_RULE.has(node.name) && /^\/|\/\/|\/$/.test(value)) {
+        report(guideLevel, at, here, `«${clip(value)}» no puede empezar ni acabar en «/» ni contener «//».`);
+      }
       if (node.name === 'IBAN') {
         const problem = checkIban(value);
         if (problem) report(problem.level, at, here, `IBAN «${clip(value, 40)}»: ${problem.message}.`);
@@ -216,12 +239,12 @@
       const scope = isHeader ? 'del fichero' : 'del lote';
       const declared = readable(node, 'NbOfTxs', at);
       if (declared === undefined) {
-        report(isHeader ? 'error' : 'aviso', at, 'NbOfTxs', `Falta el número de operaciones ${scope}: no se ha podido contrastar.`);
+        report(isHeader ? 'error' : guideLevel, at, 'NbOfTxs', `Falta el número de operaciones ${scope}: no se ha podido contrastar.`);
       } else if (declared !== null && (!/^[0-9]{1,15}$/.test(declared.trim()) || Number(declared) !== count)) {
         report('error', at, 'NbOfTxs', `NbOfTxs ${scope} declara «${clip(declared, 20)}» y hay ${count}.`);
       }
       const control = readable(node, 'CtrlSum', at);
-      if (control === undefined) report('aviso', at, 'CtrlSum', `Sin suma de control ${scope}: no se ha podido contrastar el importe.`);
+      if (control === undefined) report(guideLevel, at, 'CtrlSum', `Falta la suma de control ${scope}: no se ha podido contrastar el importe.`);
       if (typeof control !== 'string') return;
       const parsed = parseDecimal(control);
       if (!parsed) report('error', at, 'CtrlSum', `CtrlSum ${scope} «${clip(control, 20)}» no es un número válido.`);
@@ -281,14 +304,15 @@
       const dateNode = find(batch, type.date, at);
       const dateText = valueOf(dateNode) ?? (dateNode ? optional(dateNode, 'Dt', at) ?? optional(dateNode, 'DtTm', at) : null);
       const date = dateText === null ? null : isoDate(dateText) ?? isoDateTime(dateText);
-      if (!date) report('aviso', at, type.date, `Fecha ${type.dateName} ausente o ilegible: no se ha podido revisar.`);
+      if (!date) report(guideLevel, at, type.date, `Fecha ${type.dateName} ausente o ilegible: no se ha podido revisar.`);
       else if (date < today) report('aviso', at, type.date, `La fecha ${type.dateName} (${showDate(date)}) ya ha pasado.`);
 
       // undefined: no está; null: está pero es ilegible (ya señalado).
       const batchCreditor = kind === '008' ? readable(batch, 'CdtrSchmeId/Id/PrvtId/Othr/Id', at) : undefined;
       const checkCreditor = (id, where, path) => {
         const problem = checkCreditorId(id);
-        if (problem) report(problem.level, where, path, `Identificador de acreedor «${clip(id, 40)}»: ${problem.message}.`);
+        // En .02, «E S…» solo avisa: antes de quitar los espacios no se trataba como español ni daba error.
+        if (problem) report(guided || SPANISH_ID.test(id) ? problem.level : 'aviso', where, path, `Identificador de acreedor «${clip(id, 40)}»: ${problem.message}.`);
       };
       if (typeof batchCreditor === 'string') checkCreditor(batchCreditor, at, 'CdtrSchmeId');
       if (!txs.length) report('error', at, type.tx, 'El lote no contiene operaciones.');
@@ -321,6 +345,7 @@
         else {
           if (amount.value <= 0n) report('error', here, type.amount, `El importe ${formatAmount(amount.value)} no es positivo.`);
           if (amount.decimals > 2) report('error', here, type.amount, `El importe «${clip(amountText.trim(), 20)}» tiene más de 2 decimales.`);
+          if (amount.value > MAX_AMOUNT) report(guideLevel, here, type.amount, `El importe ${formatAmount(amount.value)} supera el máximo de 999.999.999,99.`);
         }
         if (amountNode && currency !== 'EUR') report('error', here, type.amount, `Moneda «${currency ? clip(currency, 10) : 'sin indicar'}»: solo se admite EUR.`);
         if (!amount) sum = null;

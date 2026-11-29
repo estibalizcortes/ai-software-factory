@@ -272,6 +272,7 @@
       afterCut: { calls: fromCalls.afterCut, cases: fromCases.afterCut },
       rejected: { calls: calls?.rejected.length || 0, cases: cases?.rejected.length || 0 },
       multiline: calls?.multiline || 0,
+      multilineCases: cases?.multiline || 0,
       fileNotes: [calls, cases].flatMap((f) => (f?.notes || []).map((note) => `${f.name || f.label}: ${note}`)),
       findings,
     };
