@@ -29,9 +29,9 @@ reglas nuevas son avisos y nada que antes fuera aviso pasa a error.
 | # | Criterio |
 |---|----------|
 | CA8 | En .09/.08, la ausencia de `NbOfTxs` o `CtrlSum`, en cabecera o lote, es error. |
-| CA9 | En .09/.08, `ReqdExctnDt` / `ReqdColltnDt` ausente o ilegible es error; una fecha pasada sigue siendo aviso. |
-| CA10 | `MsgId`, `PmtInfId`, `EndToEndId` y `MndtId` que empiecen o acaben en «/» o contengan «//»: error en .09/.08 y aviso en .03/.02. |
-| CA11 | Identificador de acreedor: no distingue mayúsculas ni espacios (se quitan antes de validar, con aviso si los había) y los signos de la parte nacional (posición 8 en adelante) se ignoran al calcular el dígito de control. |
+| CA9 | En .09/.08, `ReqdExctnDt` / `ReqdColltnDt` ausente o ilegible es error; una fecha pasada sigue siendo aviso. En .08, `ReqdColltnDt` es una fecha (ISODate), sin hora ni elementos dentro; en .09, `ReqdExctnDt` lleva exactamente un hijo, `Dt` (ISODate) o `DtTm` (ISODateTime). En .03/.02 nada de esto es error. |
+| CA10 | `MsgId`, `PmtInfId`, `InstrId`, `EndToEndId`, `MndtId` y `OrgnlMndtId` que empiecen o acaben en «/» o contengan «//»: error en .09/.08 y aviso en .03/.02. |
+| CA11 | Identificador de acreedor: no distingue mayúsculas ni espacios (se quitan antes de validar, con aviso si los había) y los signos de la parte nacional (posición 8 en adelante) se ignoran al calcular el dígito de control. Cualquier carácter no alfanumérico (aparte de los espacios, con aviso propio) da aviso, al final de los demás; la longitud española es 7 más la parte nacional sin signos, y se avisa si no es 16. Más de 35 caracteres sin contar espacios: error en .08 y aviso en .02. Si empieza o acaba en «/» o contiene «//»: aviso propio en .08 y .02. |
 | CA12 | Importe superior a 999999999,99: error en .09/.08 y aviso en .03/.02. |
 | CA13 | Dirección híbrida (`TwnNm` y `Ctry` con `AdrLine`) con más de dos `AdrLine` o alguna de más de 70 caracteres: aviso. El texto sobre el aplazamiento dice «en septiembre de 2026», cita EPC153-22 v2.2 y no menciona el día 9. |
 
@@ -43,9 +43,9 @@ se anota aquí.
 | # | Texto de la fuente | Aplicación |
 |---|--------------------|------------|
 | CA8 | `NbOfTxs` (1.4, 2.4) y `CtrlSum` (1.5, 2.5): multiplicidad 1..1 en ambas guías; «1..1 element is mandatory and must be present exactly once» (§1.3) | Como está escrito |
-| CA9 | `ReqdExctnDt` (EPC132-08, 2.17) y `ReqdColltnDt` (EPC130-08, 2.18): 1..1 | Como está escrito |
-| CA10 | §1.4, referencias e identificadores: «Content must not start or end with a '/'», «Content must not contain '//'s». [EPC230-15 v2.0](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2023-02/EPC230-15%20v2.0%20Clarification%20Paper%20on%20the%20Use%20of%20Slashes%20in%20References%20Identifications%20and%20Identifiers.pdf) marca los cuatro elementos | Como está escrito |
-| CA11 | EPC130-08, §1.5.2: «The data element is case and space insensitive»; «Take the country-specific part, positions 8 to 35, and delete all non-alphanumeric characters» | «Espacio» es solo U+0020 (tabuladores y saltos de línea no se quitan). Los signos en las posiciones 1 a 7 siguen siendo error, como antes. En .02 no pasa a error nada que antes fuera aviso |
+| CA9 | `ReqdExctnDt` (EPC132-08, 2.17): 1..1, `DateAndDateTime2Choice` (xs:choice) con `Dt` ISODate (2.18) o `DtTm` ISODateTime (2.19). `ReqdColltnDt` (EPC130-08, 2.18): 1..1, ISODate | Como está escrito |
+| CA10 | §1.4, referencias e identificadores: «Content must not start or end with a '/'», «Content must not contain '//'s». [EPC230-15 v2.0](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2023-02/EPC230-15%20v2.0%20Clarification%20Paper%20on%20the%20Use%20of%20Slashes%20in%20References%20Identifications%20and%20Identifiers.pdf) marca «YES» en esos elementos (`InstrId`: 2.80 en pain.001 y 2.83 en pain.008; `OrgnlMndtId`: 2.106) | Como está escrito |
+| CA11 | EPC130-08, §1.5.2: «The data element is case and space insensitive»; «Take the country-specific part, positions 8 to 35, and delete all non-alphanumeric characters» | «Espacio» es solo U+0020 (tabuladores y saltos de línea no se quitan). Los signos en las posiciones 1 a 7 siguen siendo error, como antes. En .02 no pasa a error nada que antes fuera aviso. El máximo de 35 sale de «Positions 8 up to 35 contain the country-specific identifier» y se cuenta sin espacios. **Barras, solo aviso:** EPC230-15 v2.0 se contradice, fila 2.78 «NO (doc EPC262-08 'Creditor Identifier Overview': CI does not contain slashes.)» y fila 2.140 «YES» |
 | CA12 | `InstdAmt` (EPC132-08, 2.95; EPC130-08, 2.98): «Amount must be 0.01 or more and 999999999.99 or less» | Como está escrito |
 | CA13 | `AdrLine` de ordenante/beneficiario y acreedor/deudor: 0..2, 1..70, «Up to two occurrences are allowed»; EPC153-22 v2.2, híbrida: «up to two occurrences of 70 characters»; aplazamiento: «the EPC decision taken in September 2026 to delay the planned November 2026 end date» | **Recortado:** el límite solo se aplica a la dirección de `Dbtr` y `Cdtr`; no se ha encontrado respaldo para `UltmtDbtr`, `UltmtCdtr`, `InitgPty` ni entidades |
 
@@ -68,13 +68,16 @@ Cuando la gravedad depende de la versión se indica como «.09/.08 · .03/.02».
 | Importe superior a 999999999,99 (CA12) | Error · Aviso |
 | `EndToEndId` ausente o repetido en el fichero | Error |
 | `EndToEndId` repetido con valor `NOTPROVIDED` | Aviso |
-| `MsgId`, `PmtInfId`, `EndToEndId` o `MndtId` que empieza o acaba en «/» o contiene «//» (CA10) | Error · Aviso |
+| `MsgId`, `PmtInfId`, `InstrId`, `EndToEndId`, `MndtId` u `OrgnlMndtId` que empieza o acaba en «/» o contiene «//» (CA10) | Error · Aviso |
 | `MsgId`, `CreDtTm`, nombres y, en adeudos, `MndtId`, `DtOfSgntr` e identificador de acreedor ausentes | Error |
 | `CreDtTm` o `DtOfSgntr` que no son una fecha válida | Error |
 | Fecha de ejecución o cobro ausente o ilegible (CA9) | Error · Aviso |
+| `ReqdColltnDt` con hora o elementos dentro (.08); `ReqdExctnDt` sin un único `Dt` fecha o `DtTm` fecha y hora (.09) | Error (en .03/.02 se admiten como antes) |
 | Fecha de ejecución o cobro pasada | Aviso |
 | Identificador de acreedor `ES…`: posiciones 1 a 7 que no son «ES», dos cifras y tres letras o cifras, parte nacional sin letras ni cifras o dígito de control incorrecto (CA11) | Error (en .02, aviso si solo se reconoce como `ES` tras quitar espacios) |
-| Identificador de acreedor con espacios (se quitan antes de validar), `ES…` de longitud distinta de 16 (sin contar espacios) o de otro país (dígito no comprobado) | Aviso |
+| Identificador de acreedor con espacios (se quitan antes de validar) o con otros caracteres no alfanuméricos; `ES…` cuyas 7 primeras posiciones más la parte nacional sin signos no suman 16; de otro país (dígito no comprobado) | Aviso |
+| Identificador de acreedor de más de 35 caracteres sin contar espacios (CA11) | Error · Aviso |
+| Identificador de acreedor que empieza o acaba en «/» o contiene «//» (CA11) | Aviso |
 | Caracteres fuera de `a-z A-Z 0-9 / - ? : ( ) . , \' +` y espacio | Aviso |
 | Longitudes máximas superadas | Aviso |
 | Dirección con `AdrLine` sin `TwnNm` y `Ctry` | Aviso |
@@ -108,8 +111,9 @@ El cotejo de la v0.2 se limita a las reglas CA8-CA13. Contrastar antes de endure
 
 Esquema XSD (orden, tipos, cardinalidades ni elementos no reconocidos dentro de operaciones o bloques
 internos, tampoco en la cabecera; los elementos vacíos solo en los campos que se revisan), presencia,
-longitud y unicidad de `PmtInfId` (solo caracteres y barras), barras en otras referencias
-(por ejemplo `InstrId`), máximo de dos decimales escritos en `CtrlSum`, límite de líneas de dirección
+longitud y unicidad de `PmtInfId` (solo caracteres y barras), longitud de `InstrId` y `OrgnlMndtId`,
+barras en otros identificadores que EPC230-15 también marca (`Othr/Id` de organizaciones y personas,
+entre ellos el del identificador de acreedor original), máximo de dos decimales escritos en `CtrlSum`, límite de líneas de dirección
 fuera de la dirección híbrida de `Dbtr` y `Cdtr`, `PmtMtd`, `ChrgBr`, `SvcLvl`, `LclInstrm`, `SeqTp`,
 fecha de firma frente a fecha de cobro, plazos de presentación, datos del presentador, titularidad o
 existencia de las cuentas ni reglas propias de cada banco.

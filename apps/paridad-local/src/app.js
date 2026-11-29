@@ -61,6 +61,9 @@
     items.push(report.required
       ? `Informe de brecha ${report.every}, respecto ${report.covers} (art. 11.3 del RD 902/2020); el primero, antes del ${date(report.first)}.`
       : 'Con menos de 50 personas no hay informe de brecha periódico.');
+    if (headcount >= 150 && headcount < 250) {
+      items.push('El periodo que cubre el primer informe está por confirmar.');
+    }
     if (report.required) {
       items.push('Facilitar el indicador g) del informe a todas las personas trabajadoras y a su representación legal (art. 11.4 del RD 902/2020).');
     }
@@ -234,9 +237,10 @@
     });
     $('respuesta').replaceChildren(
       r.small.length ? el('div', { class: 'warning no-print' },
-        el('p', {}, 'Aviso interno: estas medias son de menos de tres personas y pueden revelar un salario concreto. Revisa la confidencialidad con tu delegado de protección de datos antes de entregar la respuesta.'),
+        el('p', {}, 'Aviso interno: estas medias son de una o dos personas, o quedan en una o dos al descontar a quien solicita (que conoce su propio sueldo), y pueden revelar retribuciones de personas concretas. Revisa la confidencialidad con tu delegado de protección de datos antes de entregar la respuesta.'),
         el('ul', {}, ...r.small.map((s) => el('li', {},
-          `${s.label}${s.key.startsWith('extrasalarial:') ? ' (extrasalarial)' : ''}: ${s.n} ${s.n === 1 ? s.sex : plural(s.sex)}`)))) : '',
+          `${s.label}${s.key.startsWith('extrasalarial:') ? ' (extrasalarial)' : ''}: ${s.n} ${s.n === 1 ? s.sex : plural(s.sex)}${
+            s.others < s.n ? ` (${s.others} sin contar a quien solicita)` : ''}`)))) : '',
       el('article', { class: 'letter' },
         el('h3', {}, 'Respuesta a la solicitud de información retributiva'),
         el('p', {}, `${$('empresa').value || 'Empresa'} · Persona solicitante: ${r.id}`),
@@ -250,7 +254,7 @@
           [{ rows: r.averages.map(({ label, annual, hourly }) => [label,
             ...['mujer', 'hombre'].flatMap((s) => [String(annual[s].n), money(annual[s].mean), money(hourly[s].mean)])]) }]),
         el('p', {}, 'La retribución total incluye a todas las personas de la comparación; cada concepto se promedia solo entre quienes lo perciben, y (n) indica cuántas son. «—»: no hay ninguna persona de ese sexo con la que calcular la media.'),
-        el('p', {}, 'Puedes pedir aclaraciones si la información te parece inexacta o incompleta; se responderán de forma motivada en quince días. Los datos sobre otras personas solo pueden usarse para ejercer el derecho a la igualdad retributiva.'),
+        el('p', {}, 'Si la información es inexacta o está incompleta, puedes solicitar, personalmente o a través de tus representantes, aclaraciones y detalles adicionales y razonables sobre cualquiera de los datos facilitados, y recibir una respuesta motivada en el plazo de quince días desde la recepción de la solicitud de aclaración. Los datos sobre otras personas solo pueden usarse para ejercer el derecho a la igualdad retributiva.'),
         el('p', {}, 'Fecha de entrega: ____________   Firma: ____________')),
       print);
   }

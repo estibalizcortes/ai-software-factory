@@ -22,7 +22,7 @@
 
   // Los CSV viajan sin la pantalla: llevan fichero, recuento, avisos, límites y fuentes.
   const notes = (result, meta) => [
-    `Umbral Claro. Fichero: ${meta.name}. Generado el ${U.formatDate(meta.today)}. Separador decimal de entrada: ${meta.decimal === ',' ? 'coma' : 'punto'}.`,
+    `Umbral Claro. Fichero: ${U.clip(meta.name, 200)}. Generado el ${U.formatDate(meta.today)}. Separador decimal de entrada: ${meta.decimal === ',' ? 'coma' : 'punto'}.`,
     `Filas de datos: ${result.fileRows}; válidas: ${result.rows.length}; rechazadas: ${result.rejected.length}.`,
     'Umbral aplicado: 50 000 kg de masa neta por importador y año natural; exactamente 50 000 kg no lo supera.',
     ...U.warnings(result),
@@ -34,12 +34,14 @@
     ['Importador', 'Año', 'Resultado', 'Masa segura (kg)', 'Masa dudosa (kg)', 'Segura más dudosa (kg)',
       ...U.SECTORS.flatMap((s) => [`${s.name}: segura (kg)`, `${s.name}: dudosa (kg)`]),
       'Electricidad e hidrógeno: filas', 'Electricidad e hidrógeno: kg (no suman)', 'Filas fuera del anexo I', 'Filas con origen del anexo III',
-      'Pasa de 50 000 kg el', 'Línea en que pasa', 'Aviso 80 % (criterio propio)', 'Motivo'],
+      'Pasa de 50 000 kg el', 'Línea en que pasa', 'Aviso 80 % (criterio propio)', 'Motivo',
+      'Supera solo por filas repetidas', 'Aviso de importadores casi iguales', 'Valores ambiguos (filas)'],
     ...result.groups.map((g) => [
       g.importer, g.year, g.result, kg(g.safe), kg(g.doubt), kg(g.safe + g.doubt),
       ...U.SECTORS.flatMap((s) => [kg(g.sectors[s.name]?.safe || 0), kg(g.sectors[s.name]?.doubt || 0)]),
       g.excluded.ELECTRICIDAD_HIDROGENO, kg(g.apartGrams), g.excluded.FUERA_ANEXO_I, g.excluded.ORIGEN_ANEXO_III,
       g.crossing ? U.formatDate(g.crossing.date) : '', g.crossing?.line, g.near ? 'Sí' : 'No', g.reasons.join(' '),
+      g.byRepeats ? 'Sí' : 'No', g.similar, g.ambiguous,
     ]),
     ...notes(result, meta).map((note) => ['Nota', note]),
   ]);
@@ -47,9 +49,9 @@
   // Todas las filas, válidas y rechazadas.
   const detailCsv = (result, meta) => toCsv([
     ['Tipo', 'Línea', 'Importador', 'Fecha de despacho', 'Código NC', 'País de origen', 'Masa neta (kg)', 'Referencia',
-      'Referencia repetida', 'Sector', 'Estado', 'Motivo'],
+      'Referencia repetida', 'Sector', 'Estado', 'Motivo', 'Masa ambigua (¿miles?)'],
     ...result.rows.map((r) => ['Fila válida', r.line, r.importer, U.formatDate(r.date), r.code, r.country, kg(r.grams), r.ref,
-      r.repeated ? 'Sí' : 'No', r.sector, r.state, r.reason]),
+      r.repeated ? 'Sí' : 'No', r.sector, r.state, r.reason, r.ambiguous ? 'Sí' : 'No']),
     ...result.rejected.map((r) => ['Fila rechazada', r.line, '', '', '', '', '', '', '', '', 'RECHAZADA', r.reason]),
     ...notes(result, meta).map((note) => ['Nota', '', '', '', '', '', '', '', '', '', '', note]),
   ]);

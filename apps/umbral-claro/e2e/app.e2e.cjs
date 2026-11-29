@@ -32,6 +32,11 @@ const fits = async (page, what) => {
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(width <= 375, `desbordamiento horizontal (${what}): ${width}px`);
 };
+// Un recuadro de tabla visible es región enfocable si, y solo si, su tabla se desplaza (se espera al observador).
+const regionsMatch = (page) => page.waitForFunction(() => [...document.querySelectorAll('.table-scroll')].filter((n) => n.checkVisibility()).every((n) => {
+  const scrolls = n.scrollWidth > n.clientWidth;
+  return scrolls === (n.getAttribute('role') === 'region') && scrolls === (n.getAttribute('tabindex') === '0') && scrolls === n.hasAttribute('aria-label');
+}));
 // Textos visibles por debajo del contraste AA (4,5:1; 3:1 en texto grande).
 const lowContrast = (page) => page.evaluate(() => {
   const rgb = (value) => value.match(/[\d.]+/g).map(Number);
@@ -80,7 +85,7 @@ const lowContrast = (page) => page.evaluate(() => {
   assert.match(await text(page, '#estado'), /139 filas válidas y 0 rechazadas\. Resultados: 1 SUPERA · 1 INDETERMINADO · 1 NO SUPERA con estas filas/);
   const cards = await page.locator('#grupos article').allInnerTexts().then((all) => all.map((t) => t.replace(/\u00a0/g, ' ')));
   assert.match(cards[0], /FICTICIO-A · 2026\s+SUPERA[\s\S]*52 050,000 kg[\s\S]*pasa de 50 000 kg el \d\d\/\d\d\/2026, en la línea 41[\s\S]*Hierro y acero/);
-  assert.match(cards[1], /FICTICIO-C · 2026\s+INDETERMINADO[\s\S]*Masa dudosa: 25 500,250 kg[\s\S]*se pasaría de 50 000 kg/);
+  assert.match(cards[1], /FICTICIO-C · 2026\s+INDETERMINADO[\s\S]*Masa dudosa: 25 500,500 kg[\s\S]*se pasaría de 50 000 kg/);
   assert.match(cards[2], /FICTICIO-B · 2026\s+NO SUPERA con estas filas[\s\S]*44 005,000 kg[\s\S]*Aviso propio, no legal[\s\S]*art\. 2 bis\.4[\s\S]*Fuera del anexo I: 2/);
   assert.match(await text(page, '#avisos'), /referencia repetidos: 1[\s\S]*anteriores a 2026: 1/);
   assert.match(await text(page, '#repetidas'), /FICTICIO-C[\s\S]*139, 140/);
@@ -98,6 +103,9 @@ const lowContrast = (page) => page.evaluate(() => {
   await page.$$eval('details', (all) => all.forEach((d) => { d.open = false; }));
   if (shots) await page.screenshot({ path: path.join(shots, 'escritorio.png'), fullPage: true });
   ok('controles etiquetados, tablas con título y cabeceras, avisos anunciados y contraste AA del texto');
+  await regionsMatch(page);
+  assert.equal(await page.locator('.table-scroll[role="region"], .table-scroll[tabindex]').count(), 0);
+  assert.equal(await page.locator('#confirmacion').isVisible(), false); // el ejemplo no tiene valores ambiguos
 
   assert.match(await text(page, '#pagina'), /Página 1 de 2: filas válidas 1 a 100 de 139/);
   assert.equal(await page.getAttribute('#anterior', 'aria-disabled'), 'true');
@@ -136,13 +144,23 @@ const lowContrast = (page) => page.evaluate(() => {
   ok('el informe impreso lleva resultados, avisos, filas y límites, sin controles');
 
   await page.setViewportSize({ width: 375, height: 800 });
-  await fits(page, 'ejemplo');
-  // Los subtotales se leen en el móvil sin desplazar la tabla.
-  assert.deepEqual(await page.$$eval('#grupos .table-scroll', (all) => all.filter((n) => n.scrollWidth > n.clientWidth).length), 0);
-  await page.$$eval('details', (all) => all.forEach((d) => { d.open = true; }));
-  await fits(page, 'detalles abiertos');
-  await page.$$eval('details', (all) => all.forEach((d) => { d.open = false; }));
-  if (shots) await page.screenshot({ path: path.join(shots, 'movil.png'), fullPage: true });
+  // Las fuentes de la CI son más anchas que las de otros equipos: se repite con una ancha forzada y algo de
+  // holgura, que queda puesta para el resto de las comprobaciones a 375 px.
+  for (const [fontFamily, letterSpacing] of [['', ''], ['"DejaVu Sans", Verdana, sans-serif', '.03em']]) {
+    const font = fontFamily ? 'fuente ancha' : 'fuente del sistema';
+    await page.evaluate((style) => Object.assign(document.body.style, style), { fontFamily, letterSpacing });
+    await fits(page, `ejemplo, ${font}`);
+    await regionsMatch(page);
+    // Los subtotales se leen en el móvil sin desplazar la tabla.
+    assert.equal(await page.$$eval('#grupos .table-scroll', (all) => all.filter((n) => n.scrollWidth > n.clientWidth).length), 0, font);
+    assert.equal(await page.locator('#grupos .table-scroll[tabindex]').count(), 0, font);
+    await page.$$eval('details', (all) => all.forEach((d) => { d.open = true; }));
+    await fits(page, `detalles abiertos, ${font}`);
+    await regionsMatch(page);
+    assert.equal(await page.locator('#filas .table-scroll[role="region"][tabindex="0"]').count(), 1, font);
+    await page.$$eval('details', (all) => all.forEach((d) => { d.open = false; }));
+    if (shots) await page.screenshot({ path: path.join(shots, fontFamily ? 'movil-fuente-ancha.png' : 'movil.png'), fullPage: true });
+  }
   const long = 'X'.repeat(300);
   const longRows = csv([{ importador: long, referencia: long, masa_neta_kg: '45000' }, { importador: long, referencia: long }, { masa_neta_kg: 'mal' }]);
   await upload(page, `${'n'.repeat(150)}.csv`, longRows.replace('referencia', `referencia;${long}`).replace(/\n(.+)/g, '\n$1;'));
@@ -205,8 +223,10 @@ const lowContrast = (page) => page.evaluate(() => {
   assert.doesNotMatch(await text(page, '#resultados'), /FICTICIO/);
   ok('un fichero rechazado anuncia el motivo y no deja resultados; al cargar otro no queda nada del anterior');
 
+  await page.selectOption('#decimal', '.');
   await page.click('#borrar');
   await noResults(page);
+  assert.equal(await page.locator('#decimal').inputValue(), ',');
   assert.match(await text(page, '#estado'), /borrados/);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'fichero');
   assert.equal(await page.locator('#fichero').inputValue(), '');
@@ -240,6 +260,67 @@ const lowContrast = (page) => page.evaluate(() => {
   assert.equal(await page.evaluate(() => window.__xss), undefined);
   for (const id of ['#avisos', '#grupos', '#repetidas', '#filas']) assert.match(await text(page, id), /<img/, id);
   ok('el contenido del fichero se muestra como texto, nunca como HTML');
+
+  const comma = `${HEADER.join(',')}\nESX,2026-03-02,72085120,TR,1000,DOC\nESX,2026-03-02,72085120,TR,60,000\n`;
+  await upload(page, 'coma.csv', comma);
+  assert.match(await text(page, '#rechazadas'), /3\s+«masa_neta_kg»: posible número partido por la coma/);
+  assert.match(await text(page, '#grupos'), /INDETERMINADO/);
+  assert.doesNotMatch(await text(page, '#grupos'), /NO SUPERA/);
+  ok('un número partido por la coma se rechaza y no deja «NO SUPERA»');
+
+  const miles = csv(times(2, { masa_neta_kg: '45,000' }));
+  const unconfirmed = async () => {
+    assert.equal(await page.locator('#confirmado').isChecked(), false);
+    assert.match(await flat(page, '#grupos'), /INDETERMINADO[\s\S]*leídos como miles[\s\S]*90 000,000 kg/);
+  };
+  await upload(page, 'miles.csv', miles);
+  await unconfirmed();
+  assert.equal(await page.getByLabel('En mi fichero la coma es decimal, no de miles').isVisible(), true);
+  assert.deepEqual(await lowContrast(page), []);
+  await page.focus('#confirmado');
+  await page.keyboard.press('Space');
+  await status(page, 'Recalculado');
+  assert.match(await text(page, '#grupos'), /NO SUPERA con estas filas/);
+  assert.match(await text(page, '#avisos'), /Has marcado «En mi fichero la coma es decimal/);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'confirmado');
+  assert.match((await downloaded(page, '#csv-resumen')).text, /Has marcado/);
+  await upload(page, 'miles.csv', miles); // cargar la restablece
+  await unconfirmed();
+  await page.check('#confirmado');
+  await page.selectOption('#decimal', '.'); // cambiar de separador también
+  assert.equal(await page.locator('#confirmado').isChecked(), false);
+  await page.selectOption('#decimal', ',');
+  await unconfirmed();
+  await page.check('#confirmado');
+  await page.click('#borrar');
+  assert.equal(await page.locator('#confirmado').isChecked(), false);
+  assert.equal(await page.locator('#confirmacion').isVisible(), false);
+  await upload(page, 'miles.csv', miles);
+  await unconfirmed();
+  await page.click('#ejemplo');
+  assert.equal(await page.locator('#confirmacion').isVisible(), false);
+  ok('los valores ambiguos impiden «NO SUPERA» hasta que se confirma, y la casilla se restablece');
+
+  const longName = (middle) => `${'Importadora inventada '.repeat(4)}${middle}${' de nombre muy largo'.repeat(4)}`;
+  await upload(page, 'in\u202evsc.csv', csv([
+    { importador: longName('UNO'), masa_neta_kg: '30000', referencia: 'D-1' },
+    { importador: longName('UNO'), masa_neta_kg: '30000', referencia: 'D-1' },
+    { importador: longName('DOS') },
+    { importador: 'ACME SL', masa_neta_kg: '30000' },
+    { importador: 'ACME-S.L.', masa_neta_kg: '30000' },
+    { importador: 'PRUE\u202eBA', masa_neta_kg: '5' },
+  ]));
+  const titles = await page.locator('#grupos h3').allInnerTexts();
+  assert.equal(new Set(titles).size, 5);
+  assert.ok(titles.some((t) => /…[\s\S]*\(desde la línea 4\) · 2026/.test(t)), titles.join(' | '));
+  assert.match(await flat(page, '#grupos'), /Supera solo contando filas[\s\S]*sería 30 000,000 kg/);
+  assert.equal(await page.locator('#grupos article', { hasText: 'Importadores casi iguales' }).count(), 2);
+  assert.doesNotMatch(await page.locator('#resultados').textContent(), /\p{Cf}/u);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await fits(page, 'avisos de revisión');
+  await regionsMatch(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  ok('avisa de repeticiones y de importadores casi iguales, distingue nombres largos y oculta controles bidi');
 
   const big = csv(Array.from({ length: 100000 }, (_, i) => ({
     importador: `PRUEBA-${i % 1000}`, masa_neta_kg: i % 2 ? '1234,567' : 'mal', referencia: `D-${i % 40000}`,

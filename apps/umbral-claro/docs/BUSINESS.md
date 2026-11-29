@@ -21,16 +21,17 @@ cifras de mercado.
 No se ha comprobado que las otras ofertas carezcan de estas funciones.
 
 ## Competencia y precios vistos
-Localizados el **29/11/2026** y **leídos por otro agente como resumen de página**. Salvo CBAM Pulse, cuya
-fuente es su propia página, vienen de un comparador de terceros y no se han cotejado con cada proveedor. No se
-sabe qué incluye cada plan, sus impuestos ni sus condiciones.
+Localizados el **29/11/2026** y **leídos por otro agente como resumen de página**; ese mismo día se releyó el
+comparador, también como resumen automatizado. Salvo CBAM Pulse, cuya fuente es su propia página, vienen de un
+comparador de terceros, que **declara los precios comprobados el 23/10/2026**, y no se han cotejado con cada
+proveedor. No se sabe qué incluye cada plan, sus impuestos ni sus condiciones.
 
 | Oferta | Lo visto | Fuente (29/11/2026) |
 |---|---|---|
 | CBAM Pulse | Comprobador gratuito del umbral, con líneas introducidas a mano | <https://cbampulse.com/tools/cbam-threshold-checker> |
 | Carbon Glance | Gratis por debajo de 50 t; Core 2 500 €/año | <https://cbamguide.com/software/> |
 | CbamTrack | Plan gratuito; 79 y 199 €/mes | <https://cbamguide.com/software/> |
-| Perennova | 99 €/mes | <https://cbamguide.com/software/> |
+| Perennova | «Free for one file; Pro EUR 99 a month». Funciona en el navegador sobre ficheros xlsx/CSV y verifica ficheros de emisiones de proveedores, no el umbral | <https://cbamguide.com/software/> |
 | CBAMDesk | Desde 145 €/mes | <https://cbamguide.com/software/> |
 
 ## Contexto
@@ -47,7 +48,7 @@ cobrar por comprobar el umbral una vez.
 
 | Hipótesis | Precio | Base |
 |---|---|---|
-| La herramienta actual: un fichero cada vez | Gratuita | CBAM Pulse, Carbon Glance (bajo 50 t) y CbamTrack ofrecen algo sin coste |
+| La herramienta actual: un fichero cada vez | Gratuita | CBAM Pulse, Carbon Glance (bajo 50 t) y CbamTrack ofrecen algo sin coste. Perennova también (un fichero), aunque para otra tarea |
 | Licencia de gestoría: comparar cargas y seguir a cada importador durante el año (**no construida**) | 290 €/año por despacho profesional | Cifra propia. Queda muy por debajo de Core de Carbon Glance (2 500 €/año) y del plan de pago mensual más bajo visto (79 €/mes, 948 €/año) porque solo cubriría el umbral |
 | Adaptar la exportación de un cliente al formato | Sin cifra | No se ha visto ningún comparable |
 
@@ -66,7 +67,7 @@ Hoy la aplicación no tiene control de licencias ni cobro.
 | Lectura errónea de la norma o de la tabla de códigos | Cotejo humano con el consolidado oficial de EUR-Lex y revisión jurídica |
 | Cambios del umbral, del reglamento o de la Nomenclatura Combinada (no revisada tras el 20/10/2025) | Fecha de las reglas visible; revisar antes de cada año y de cada venta |
 | Tomar «NO SUPERA con estas filas» como respuesta definitiva con datos incompletos (varios representantes, envíos sin cargar) | El texto dice «con estas filas»; límites en pantalla, impresión y CSV |
-| Separador decimal o de miles mal interpretado | Se elige a la vista, se explica el caso «1,000» y el otro separador rechaza la fila |
+| Separador decimal o de miles mal interpretado | Se elige a la vista; los valores como «45,000» no permiten «NO SUPERA» si como miles se podría pasar, salvo confirmación expresa; las comas que parten un número rechazan la fila (no se detecta todo caso) |
 | Orígenes o códigos que el CSV no permite decidir | Se marcan como dudosos o se rechaza la fila |
 | Las exportaciones reales no traen estas columnas | Probar con ficheros reales seudonimizados antes de prometer nada |
 | Repositorio público | La licencia prohíbe el uso, pero no lo impide técnicamente |

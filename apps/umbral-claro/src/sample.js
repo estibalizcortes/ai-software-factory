@@ -12,7 +12,7 @@
       for (let i = 0; i < n; i++) add(importer, day(i), goods[i % goods.length], origins[i % origins.length], mass);
     };
 
-    many('FICTICIO-A', 100, '520,500'); // 52 050 kg: supera
+    many('FICTICIO-A', 100, '520,5'); // 52 050 kg: supera
     many('FICTICIO-B', 20, '2200,250'); // 44 005 kg: por encima del 80 %
     add('FICTICIO-B', '2026-03-10', '72085120', 'CH', '12000'); // origen del anexo III
     add('FICTICIO-B', '2026-04-02', '72044990', 'GB', '8000'); // chatarra: fuera
@@ -22,7 +22,8 @@
     many('FICTICIO-C', 10, '3000'); // 30 000 kg seguros
     add('FICTICIO-C', '2026-07-07', '25070080', 'TR', '15000'); // código dudoso
     add('FICTICIO-C', '2026-08-12', '72085120', 'DE', '10000'); // origen UE: dudoso
-    add('FICTICIO-C', '2026-09-03', '76061130', 'XC', '250,125'); // código de origen sin verificar
+    // Ninguna masa del ejemplo tiene la forma ambigua «45,000».
+    add('FICTICIO-C', '2026-09-03', '76061130', 'XC', '250,25'); // código de origen sin verificar
     rows.push(rows[rows.length - 1]); // fila repetida: se avisa y suma dos veces
     return `${rows.map((r) => r.join(';')).join('\r\n')}\r\n`;
   }

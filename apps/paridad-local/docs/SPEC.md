@@ -45,7 +45,7 @@ arts. 10 y 11. Que el desglose por complementos alcance también a las medias es
 | # | Criterio |
 |---|----------|
 | CA22 | La respuesta del art. 10 da, para la agrupación de quien la pide y por sexo, la media anual y por hora de la retribución total, del salario base y de **cada** concepto retributivo del fichero, por separado. Cada concepto se promedia entre quienes lo perciben (como en el registro) y se dice cuántas personas de cada sexo lo perciben; sin perceptores de un sexo, «—», nunca 0. |
-| CA23 | El aviso interno de confidencialidad nombra cada concepto (y sexo) con una o dos personas perceptoras, además de la comparación total. No se imprime con la respuesta. |
+| CA23 | El aviso interno de confidencialidad nombra cada concepto (y sexo) con una o dos personas perceptoras, o en el que queden una o dos al quitar a quien solicita (si es de ese sexo y percibe el concepto), porque conoce su propio importe. La comparación total sigue la misma regla. No se imprime con la respuesta. |
 | CA24 | El panel de obligaciones recuerda, solo en lo que el texto leído respalde: informar cada año a la plantilla de su derecho de información (art. 10.3), el periodo que cubre el informe (art. 11.3) y a quién se facilita el indicador g) (art. 11.4). |
 
 Contraste al implementar (29/11/2026, lectura automatizada por tramos, sin cotejo humano):
@@ -53,7 +53,8 @@ Contraste al implementar (29/11/2026, lectura automatizada por tramos, sin cotej
 - Los arts. 10 y 11 no son artículos propios del RDL 39/2026: son los del **RD 902/2020** en la redacción que les da el artículo segundo del RDL (apartado «Nueve», nueva sección 4.ª).
 - El texto de 10.1, 10.3, 11.3 y 11.4 respalda los tres recordatorios de CA24 y no contradice CA22: no se ha recortado nada. 10.3 añade que se informe también del procedimiento para ejercer el derecho, y el panel lo dice.
 - 10.1 no fija cómo promediar cada complemento (CA22 usa quienes lo perciben). Las filas de suma de complementos y de extrasalariales, iguales a las del registro, son un añadido propio.
-- La disposición transitoria segunda fija la fecha del primer informe; en el apartado 1 leído no se indica qué periodo cubre. El panel muestra la regla general de 11.3: **confirmar** que vale también para el primero.
+- La disposición transitoria segunda fija la fecha del primer informe; en el apartado 1 leído no se indica qué periodo cubre. El panel muestra la regla general de 11.3: **confirmar** que vale también para el primero; con 150-249 personas lo dice en pantalla.
+- La carta resume el art. 10.2: la aclaración puede pedirse personalmente o a través de representantes, y los quince días cuentan desde la recepción de esa solicitud.
 
 ## Formato de entrada
 

@@ -233,15 +233,29 @@ test('CA22: medias anual y por hora de cada concepto, entre quienes lo perciben'
   assert.deepEqual(of('pagas_extra', 'annual', 'hombre'), [0, null]);
 });
 
+const seen = (data, id) => infoRequest(data, id).small.map((s) => `${s.key}:${s.sex}:${s.n}:${s.others}`);
+
 test('CA23: nombra cada concepto y sexo con una o dos personas perceptoras', () => {
-  const seen = (data, id) => infoRequest(data, id).small.map((s) => `${s.key}:${s.sex}:${s.n}`);
-  // Tres por sexo en el total y en salario base: no se avisa de ellos, ni de quien tiene cero perceptoras.
-  assert.deepEqual(seen(concepts(), 'm1'),
-    ['complementos:mujer:2', 'complemento:noche:mujer:2', 'complemento:idiomas:hombre:2']);
+  // Los tres hombres no se avisan (quien solicita es mujer), ni un concepto sin perceptoras.
+  assert.deepEqual(seen(concepts(), 'm1'), ['total:mujer:3:2', 'salario_base:mujer:3:2', 'pagas_extra:mujer:3:2',
+    'complementos:mujer:2:1', 'complemento:noche:mujer:2:1', 'complemento:idiomas:hombre:2:2']);
   // Comparación total pequeña.
-  assert.deepEqual(seen(sample(), 'p1').filter((s) => s.startsWith('total')), ['total:mujer:2', 'total:hombre:2']);
+  assert.deepEqual(seen(sample(), 'p1').filter((s) => s.startsWith('total')), ['total:mujer:2:1', 'total:hombre:2:2']);
   const one = parsePayroll('id;sexo;grupo;horas;salario_base\na;mujer;A;1;10');
-  assert.deepEqual(seen(one, 'a'), ['total:mujer:1', 'salario_base:mujer:1']);
+  assert.deepEqual(seen(one, 'a'), ['total:mujer:1:0', 'salario_base:mujer:1:0']);
+});
+
+test('CA23: avisa si al quitar a quien solicita quedan una o dos personas', () => {
+  const data = (...rows) => parsePayroll(['id;sexo;grupo;horas;salario_base;complemento:Noche', ...rows,
+    ...[1, 2, 3, 4].map((n) => `h${n};hombre;A;1;25000;0`)].join('\n'));
+  // Con la media de las tres y su sueldo, quien cobra 20000 obtiene la media de las otras dos.
+  const three = data('a;mujer;A;1;20000;0', 'b;mujer;A;1;30000;0', 'c;mujer;A;1;31000;0');
+  assert.deepEqual(seen(three, 'a'), ['total:mujer:3:2', 'salario_base:mujer:3:2']);
+  assert.deepEqual(seen(three, 'h1'), []); // de otro sexo: no se descuenta de las mujeres; entre los hombres quedan tres
+  // Noche: tres perceptoras. Solo se descuenta a quien solicita si lo percibe.
+  const four = data('a;mujer;A;1;20000;0', 'b;mujer;A;1;30000;5', 'c;mujer;A;1;31000;5', 'd;mujer;A;1;32000;5');
+  assert.deepEqual(seen(four, 'a'), []);
+  assert.deepEqual(seen(four, 'b'), ['complementos:mujer:3:2', 'complemento:noche:mujer:3:2']);
 });
 
 test('agrupación de igual valor', () => {

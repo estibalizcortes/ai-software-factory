@@ -232,11 +232,11 @@ async function downloaded(page, selector) {
   // 30 complementos con nombres largos sin espacios; «Idiomas» solo lo percibe un hombre.
   const extras = Array.from({ length: 30 }, (_, i) => `Complemento${i}${'x'.repeat(i ? 0 : 150)}deConvenio`);
   const many = [[...columns, ...extras.map((n) => `complemento:${n}`), 'complemento:Idiomas', 'extrasalarial:Idiomas'].join(';'),
-    ...Array.from({ length: 6 }, (_, i) => [`p${i}`, i < 3 ? 'mujer' : 'hombre', 'G'.repeat(120), 1000, 20000,
-      ...extras.map(() => 100), i === 3 ? 700 : 0, i < 2 ? 40 : 0].join(';'))].join('\n');
+    ...Array.from({ length: 8 }, (_, i) => [`p${i}`, i < 4 ? 'mujer' : 'hombre', 'G'.repeat(120), 1000, 20000,
+      ...extras.map(() => 100), i === 4 ? 700 : 0, i < 2 ? 40 : 0].join(';'))].join('\n');
   await page.setViewportSize({ width: 375, height: 800 });
   await upload(page, many);
-  await shows(page, '#estado', '6 personas');
+  await shows(page, '#estado', '8 personas');
   await page.fill('#persona', 'p0');
   await page.click('#solicitud button');
   const means = page.locator('.letter table').nth(1);
@@ -245,13 +245,17 @@ async function downloaded(page, selector) {
   const cells = (name) => means.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
     .evaluateAll((rows) => rows.map((r) => [...r.cells].map((c) => c.textContent.replace(/\s/g, ' '))));
   assert.deepEqual(await cells('Salario base'),
-    [['Salario base', '3', '20.000,00 €', '20,00 €', '3', '20.000,00 €', '20,00 €']]);
+    [['Salario base', '4', '20.000,00 €', '20,00 €', '4', '20.000,00 €', '20,00 €']]);
   assert.deepEqual((await cells('Idiomas'))[0], ['Idiomas', '0', '—', '—', '1', '700,00 €', '0,70 €']);
   assert.equal((await cells(extras[29])).length, 1);
   ok('CA22: la respuesta desglosa cada concepto por sexo, anual y por hora, con «—» sin perceptores');
 
   assert.deepEqual(await page.locator('#respuesta .warning li').allTextContents(),
-    ['Idiomas: 1 hombre', 'Percepciones extrasalariales (suma): 2 mujeres', 'Idiomas (extrasalarial): 2 mujeres']);
+    ['Idiomas: 1 hombre', 'Percepciones extrasalariales (suma): 2 mujeres (1 sin contar a quien solicita)',
+      'Idiomas (extrasalarial): 2 mujeres (1 sin contar a quien solicita)']);
+  // Art. 10.2: por quién puede pedirse la aclaración y desde cuándo corren los quince días.
+  assert.match(await text(page, '.letter'), /personalmente o a través de tus representantes, aclaraciones/);
+  assert.match(await text(page, '.letter'), /quince días desde la recepción de la solicitud de aclaración/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 375);
   if (shots) await page.screenshot({ path: path.join(shots, 'respuesta-movil.png'), fullPage: true });
   await page.emulateMedia({ media: 'print' });
@@ -269,6 +273,14 @@ async function downloaded(page, selector) {
   await page.setViewportSize({ width: 1280, height: 900 });
   ok('CA23: el aviso nombra concepto y sexo, no se imprime y la carta con muchos complementos no desborda');
 
+  await upload(page, [columns.join(';'), 'a;mujer;A;1;20000', 'b;mujer;A;1;30000', 'c;mujer;A;1;31000'].join('\n'));
+  await shows(page, '#estado', '3 personas');
+  await page.fill('#persona', 'a');
+  await page.click('#solicitud button');
+  assert.deepEqual(await page.locator('#respuesta .warning li').allTextContents(),
+    ['Retribución total: 3 mujeres (2 sin contar a quien solicita)', 'Salario base: 3 mujeres (2 sin contar a quien solicita)']);
+  ok('CA23: tres personas contando a quien solicita también avisan');
+
   const duties = async (headcount) => {
     await page.fill('#plantilla-total', String(headcount));
     await page.locator('#plantilla-total').dispatchEvent('change');
@@ -277,9 +289,11 @@ async function downloaded(page, selector) {
   const small = await duties(49);
   assert.match(small, /al menos una vez al año.*procedimiento.*art\. 10\.3/);
   assert.doesNotMatch(small, /art\. 11|indicador g/);
-  for (const [headcount, period] of [[50, /cada tres años, respecto de los tres años anteriores/],
-    [249, /cada tres años, respecto de los tres años anteriores/], [250, /cada año, respecto del año natural anterior/]]) {
+  const triennial = /cada tres años, respecto de los tres años anteriores/;
+  for (const [headcount, period] of [[50, triennial], [149, triennial], [150, triennial], [249, triennial],
+    [250, /cada año, respecto del año natural anterior/]]) {
     const list = await duties(headcount);
+    assert.equal(/periodo que cubre el primer informe está por confirmar/.test(list), headcount >= 150 && headcount < 250, `${headcount}`);
     assert.match(list, /art\. 10\.3/);
     assert.match(list, period);
     assert.match(list, /indicador g\).*todas las personas trabajadoras y a su representación legal.*art\. 11\.4/);

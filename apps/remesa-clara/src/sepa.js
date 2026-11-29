@@ -72,8 +72,10 @@
       const national = id.slice(7).replace(/[^A-Za-z0-9]/g, '');
       const expected = national && String(98 - mod97(`${national}ES00`)).padStart(2, '0');
       if (!national || id.slice(2, 4) !== expected) return error('dígito de control incorrecto o identificador incompleto');
-      if (id.length !== 16) warnings.push(`longitud ${id.length}; la habitual en España es 16`);
+      const length = 7 + national.length;
+      if (length !== 16) warnings.push(`longitud ${length}; la habitual en España es 16`);
     }
+    if (/[^A-Za-z0-9]/.test(id)) warnings.push('lleva caracteres que no son letras ni cifras: revísalo en el programa de origen');
     return warnings.length ? { level: 'aviso', message: warnings.join('; ') } : null;
   }
 
@@ -118,7 +120,8 @@
   const NON_SEPA = /[^a-zA-Z0-9/\-?:().,'+ ]/gu;
   const VALUE_ONLY = new Set(['IBAN', 'BIC', 'BICFI', 'BICOrBEI', 'AnyBIC']);
   const MAX_LENGTH = { MsgId: 35, EndToEndId: 35, MndtId: 35 };
-  const SLASH_RULE = new Set(['MsgId', 'PmtInfId', 'EndToEndId', 'MndtId']);
+  const SLASH_FIELDS = new Set(['MsgId', 'PmtInfId', 'InstrId', 'EndToEndId', 'MndtId', 'OrgnlMndtId']);
+  const BAD_SLASH = /^\/|\/\/|\/$/;
   const PARTIES = new Set(['InitgPty', 'Dbtr', 'Cdtr', 'UltmtDbtr', 'UltmtCdtr']);
   // shortcut: se listan como mucho 50 000 hallazgos de cada gravedad; el recuento sigue siendo exacto.
   const MAX_FINDINGS = 50000;
@@ -219,7 +222,7 @@
           report('aviso', at, here, `Caracteres fuera del juego latino básico SEPA (${list.join(' ')}) en «${clip(value)}».`);
         }
       }
-      if (SLASH_RULE.has(node.name) && /^\/|\/\/|\/$/.test(value)) {
+      if (SLASH_FIELDS.has(node.name) && BAD_SLASH.test(value)) {
         report(guideLevel, at, here, `«${clip(value)}» no puede empezar ni acabar en «/» ni contener «//».`);
       }
       if (node.name === 'IBAN') {
@@ -302,17 +305,35 @@
       required(batch, `${type.own}Acct/Id/IBAN`, at, `el IBAN de la cuenta del ${type.ownName}`);
 
       const dateNode = find(batch, type.date, at);
-      const dateText = valueOf(dateNode) ?? (dateNode ? optional(dateNode, 'Dt', at) ?? optional(dateNode, 'DtTm', at) : null);
-      const date = dateText === null ? null : isoDate(dateText) ?? isoDateTime(dateText);
-      if (!date) report(guideLevel, at, type.date, `Fecha ${type.dateName} ausente o ilegible: no se ha podido revisar.`);
+      let date = null;
+      let shape = '';
+      if (match[1] === 'pain.008.001.08') {
+        shape = ' Debe ser una fecha AAAA-MM-DD, sin hora ni elementos dentro.';
+        const text = valueOf(dateNode);
+        if (text !== null) date = isoDate(text);
+      } else if (match[1] === 'pain.001.001.09') {
+        shape = ' Debe llevar un único elemento: Dt (fecha) o DtTm (fecha y hora).';
+        const child = dateNode?.children.length === 1 && dateNode.children[0].uri === ns ? dateNode.children[0] : null;
+        const parse = { Dt: isoDate, DtTm: isoDateTime };
+        if (child && Object.hasOwn(parse, child.name) && valueOf(child) !== null) date = parse[child.name](child.text);
+      } else {
+        const text = valueOf(dateNode) ?? (dateNode ? optional(dateNode, 'Dt', at) ?? optional(dateNode, 'DtTm', at) : null);
+        if (text !== null) date = isoDate(text) ?? isoDateTime(text);
+      }
+      if (!date) report(guideLevel, at, type.date, `Fecha ${type.dateName} ausente o ilegible: no se ha podido revisar.${shape}`);
       else if (date < today) report('aviso', at, type.date, `La fecha ${type.dateName} (${showDate(date)}) ya ha pasado.`);
 
       // undefined: no está; null: está pero es ilegible (ya señalado).
       const batchCreditor = kind === '008' ? readable(batch, 'CdtrSchmeId/Id/PrvtId/Othr/Id', at) : undefined;
       const checkCreditor = (id, where, path) => {
+        const note = (level, message) => report(level, where, path, `Identificador de acreedor «${clip(id, 40)}»: ${message}.`);
         const problem = checkCreditorId(id);
         // En .02, «E S…» solo avisa: antes de quitar los espacios no se trataba como español ni daba error.
-        if (problem) report(guided || SPANISH_ID.test(id) ? problem.level : 'aviso', where, path, `Identificador de acreedor «${clip(id, 40)}»: ${problem.message}.`);
+        if (problem) note(guided || SPANISH_ID.test(id) ? problem.level : 'aviso', problem.message);
+        const compact = id.replace(/ /g, '');
+        if ([...compact].length > 35) note(guideLevel, 'supera el máximo de 35 caracteres');
+        // Solo aviso: EPC230-15 marca la regla de las barras en una posición (2.140) y la niega en otra (2.78).
+        if (BAD_SLASH.test(compact)) note('aviso', 'empieza o acaba en «/» o contiene «//»');
       };
       if (typeof batchCreditor === 'string') checkCreditor(batchCreditor, at, 'CdtrSchmeId');
       if (!txs.length) report('error', at, type.tx, 'El lote no contiene operaciones.');

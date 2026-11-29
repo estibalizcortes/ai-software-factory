@@ -8,7 +8,8 @@
   const MAX_ROW_KG = 1e9;
   const REQUIRED = ['importador', 'fecha_despacho', 'codigo_nc', 'pais_origen', 'masa_neta_kg'];
   const COLUMNS = [...REQUIRED, 'referencia'];
-  // ISO 3166-1 alfa-2 (249 códigos) y los que la especificación nombra aparte: EU, XI, XC, XL y EA.
+  // ISO 3166-1 alfa-2 (249 códigos), los que la especificación nombra aparte (EU, XI, XC, XL, EA)
+  // y XS (Serbia) y XK (Kosovo), de la geonomenclatura de la UE.
   const ISO = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
     + 'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR '
     + 'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP '
@@ -16,11 +17,17 @@
     + 'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW '
     + 'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ '
     + 'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
-  const COUNTRIES = new Set([...ISO, 'EU', 'XI', 'XC', 'XL', 'EA']);
+  const COUNTRIES = new Set([...ISO, 'EU', 'XI', 'XC', 'XL', 'EA', 'XS', 'XK']);
 
   class Rejected extends Error {}
   const reject = (message) => { throw new Rejected(message); };
-  const clip = (s, max = 60) => (s.length > max ? `${s.slice(0, max)}…` : s);
+  // Los caracteres de formato (invisibles y controles bidireccionales) ni se muestran ni distinguen códigos.
+  const visible = (s) => s.replace(/\p{Cf}/gu, '');
+  const clean = (s) => visible(s).normalize('NFC').replace(/\s+/g, ' ').trim();
+  const clip = (s, max = 60) => {
+    const text = visible(s);
+    return text.length > max ? `${text.slice(0, max)}…` : text;
+  };
   const list = (items) => items.slice(0, 10).map((s) => `«${clip(s)}»`).join(', ') + (items.length > 10 ? ` y ${items.length - 10} más` : '');
   const plain = (s) => s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   const localToday = (now = new Date()) => new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -50,30 +57,36 @@
     return Object.keys(counts).reduce((a, b) => (counts[b] > counts[a] ? b : a));
   }
 
-  // Devuelve { records: [{ line, cells, multiline }], blank: líneas con solo separadores }. Lanza ante comillas mal puestas.
+  // Devuelve { records: [{ line, cells, quoted, multiline }], blank: líneas con solo separadores }. Lanza ante comillas mal puestas.
   function parseDelimited(text, delimiter) {
     const stop = new RegExp(`[${delimiter}\r\n]`, 'g');
     const records = [];
     const blank = [];
     let cells = [];
+    let quoted = []; // qué celdas venían entre comillas
     let cell = '';
+    let isQuoted = false;
     let line = 1;
     let startLine = 1;
     const endCell = () => {
       cells.push(cell);
+      quoted.push(isQuoted);
       cell = '';
+      isQuoted = false;
       if (cells.length > MAX_COLUMNS) reject(`La línea ${startLine} supera las ${MAX_COLUMNS} columnas.`);
     };
     const endRecord = () => {
       endCell();
-      if (cells.some((c) => c.trim() !== '')) records.push({ line: startLine, cells, multiline: line > startLine });
+      if (cells.some((c) => c.trim() !== '')) records.push({ line: startLine, cells, quoted, multiline: line > startLine });
       else if (cells.length > 1) blank.push(startLine);
       if (records.length > MAX_ROWS + 1) reject('El fichero supera las 100 000 filas de datos. Si lo divides, cada importador y año debe quedar entero en un mismo fichero.');
       cells = [];
+      quoted = [];
     };
     let i = 0;
     while (i < text.length) {
       if (text[i] === '"' && cell === '') {
+        isQuoted = true;
         let from = i + 1;
         for (;;) {
           const quote = text.indexOf('"', from);
@@ -130,9 +143,21 @@
     return Number(m[1]) * 1000 + Number((m[2] || '').padEnd(3, '0'));
   }
 
+  // 1 a 3 cifras sin cero inicial, el separador y justo 3 cifras: «45,000» puede querer decir cuarenta y cinco mil.
+  const AMBIGUOUS = { ',': /^[1-9]\d{0,2},\d{3}$/, '.': /^[1-9]\d{0,2}\.\d{3}$/ };
+  const SHORT = /^\d{1,3}$/;
+  const CHECKED = ['fecha_despacho', 'codigo_nc', 'pais_origen']; // columnas con formato propio
+
+  // En un fichero separado por comas, «60,000» sin comillas son dos celdas y el recuento puede cuadrar igual.
+  function splitNumber({ cells, quoted }, names, at) {
+    const bare = (i, pattern) => i >= 0 && i < cells.length && !quoted[i] && pattern.test(cells[i].trim());
+    return bare(at - 1, SHORT) || bare(at + 1, SHORT)
+      || (bare(at, SHORT) && bare(at - 1, /^\d+$/) && !CHECKED.includes(names[at - 1]));
+  }
+
   // Devuelve la fila ya tipada o el motivo del rechazo (un texto).
   function toRow(get, { today, decimal }) {
-    const importer = get('importador');
+    const importer = clean(get('importador'));
     if (!importer) return '«importador» vacío.';
     const date = parseDate(get('fecha_despacho'));
     if (!date) return '«fecha_despacho» no válida: AAAA-MM-DD o DD/MM/AAAA, fecha real desde el año 2000.';
@@ -142,7 +167,7 @@
     // La expresión va antes de pasar a mayúsculas: «ß» se convertiría en «SS».
     const raw = get('pais_origen');
     const country = raw.toUpperCase();
-    if (!/^[a-z]{2}$/i.test(raw) || !COUNTRIES.has(country)) return '«pais_origen» no válido: dos letras ISO 3166-1 (o EU, XI, XC, XL, EA).';
+    if (!/^[a-z]{2}$/i.test(raw) || !COUNTRIES.has(country)) return '«pais_origen» no válido: dos letras ISO 3166-1 (o EU, XI, XC, XL, EA, XS, XK).';
     const mass = get('masa_neta_kg');
     const grams = parseGrams(mass, decimal);
     if (grams === null) {
@@ -151,7 +176,7 @@
       if (mass.includes(other)) return `«masa_neta_kg» lleva ${name[other]} y el separador decimal elegido es ${name[decimal]} (no se admite separador de miles).`;
       return '«masa_neta_kg» no válida: número de 0 a menos de 1 000 000 000, máximo 3 decimales y sin separador de miles.';
     }
-    return { importer, date, code, country, grams, ref: get('referencia') };
+    return { importer, date, code, country, grams, ambiguous: AMBIGUOUS[decimal].test(mass), ref: clean(get('referencia')) };
   }
 
   function readCsv(bytes, { decimal = ',', today = localToday() } = {}) {
@@ -159,7 +184,8 @@
     const [text, assumed] = decode(bytes);
     if (text.includes('\0')) reject('El fichero es binario (¿un Excel?): guárdalo como CSV.');
     if (assumed && MOJIBAKE.test(text)) reject('El CSV mezcla codificaciones: guárdalo entero en UTF-8.');
-    const { records: [header, ...body], blank } = parseDelimited(text, detectDelimiter(text));
+    const delimiter = detectDelimiter(text);
+    const { records: [header, ...body], blank } = parseDelimited(text, delimiter);
     if (!header) reject('El fichero está vacío.');
     const names = header.cells.map(plain);
     const repeated = names.filter((name, i) => name && names.indexOf(name) !== i);
@@ -177,14 +203,16 @@
 
     const valid = [];
     const rejected = [];
-    for (const { line, cells } of body) {
-      const row = cells.length !== names.length
-        ? `La fila tiene ${cells.length} celdas y la cabecera ${names.length}.`
-        : toRow((name) => (columns.has(name) ? cells[columns.get(name)].trim() : ''), { today, decimal });
+    for (const record of body) {
+      const { line, cells } = record;
+      let row;
+      if (cells.length !== names.length) row = `La fila tiene ${cells.length} celdas y la cabecera ${names.length}.`;
+      else if (delimiter === ',' && splitNumber(record, names, columns.get('masa_neta_kg'))) row = '«masa_neta_kg»: posible número partido por la coma: ponlo entre comillas o usa «;».';
+      else row = toRow((name) => (columns.has(name) ? cells[columns.get(name)].trim() : ''), { today, decimal });
       if (typeof row === 'string') rejected.push({ line, reason: row });
       else valid.push({ line, ...row });
     }
-    return { rows: body.length, valid, rejected, notes, multiline: spread.length };
+    return { rows: body.length, valid, rejected, notes, multiline: spread.length, decimal };
   }
 
   const api = { MAX_BYTES, MAX_ROWS, COLUMNS, ISO, Rejected, clip, localToday, parseDate, parseGrams, readCsv };

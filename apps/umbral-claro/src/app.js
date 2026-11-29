@@ -23,13 +23,25 @@
   const mass = (grams) => `${U.formatKg(grams)}\u00a0kg`;
   const tone = { SUPERA: 'bad', INDETERMINADO: 'doubt', 'NO SUPERA con estas filas': 'plain' };
 
+  // El recuadro solo es una región enfocable cuando la tabla se desplaza dentro de él.
+  const scrollable = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const scrolls = target.scrollWidth > target.clientWidth;
+      for (const [name, value] of [['tabindex', '0'], ['role', 'region'], ['aria-label', target.querySelector('caption').textContent]]) {
+        if (scrolls) target.setAttribute(name, value);
+        else target.removeAttribute(name);
+      }
+    }
+  });
   function table(caption, head, rows, numeric = []) {
     const cell = (tag, attrs, content, i) => el(tag, numeric.includes(i) ? { ...attrs, class: 'number' } : attrs, content);
-    return el('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': caption },
+    const box = el('div', { class: 'table-scroll' },
       el('table', {},
         el('caption', {}, caption),
         el('thead', {}, el('tr', {}, ...head.map((h, i) => cell('th', { scope: 'col' }, h, i)))),
         el('tbody', {}, ...rows.map((row) => el('tr', {}, ...row.map((c, i) => cell(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c, i)))))));
+    scrollable.observe(box);
+    return box;
   }
   // Lista recortada: dice cuántos faltan.
   const trimmed = (items, render, what, where) => [
@@ -50,7 +62,12 @@
     ];
     $('resumen').replaceChildren(...stats.map(([term, value]) => el('div', { class: 'stat' }, el('dt', {}, term), el('dd', {}, value))));
     $('avisos').replaceChildren(...U.warnings(result).map(warn));
+    $('confirmacion').hidden = !result.ambiguous;
+    $('confirmado-texto').textContent = U.confirmLabel(meta.decimal);
   }
+
+  // Nombres largos: principio, final y línea, para que dos títulos no salgan iguales.
+  const title = ({ importer, line, year }) => `${importer.length > 80 ? `${importer.slice(0, 40)}…${importer.slice(-30)} (desde la línea ${line})` : importer} · ${year}`;
 
   function groupCard(group) {
     const sectors = U.SECTORS.filter((s) => group.sectors[s.name]).map((s) => {
@@ -60,13 +77,16 @@
     const rows = Object.values(group.sectors).reduce((n, s) => n + s.rows, 0);
     const excluded = Object.entries(group.excluded).filter(([, n]) => n).map(([state, n]) => `${U.STATES[state]}: ${n}`);
     const apart = group.excluded.ELECTRICIDAD_HIDROGENO;
-    const name = `${U.clip(group.importer)} · ${group.year}`;
+    const name = title(group);
+    const reasons = group.reasons.filter((r) => r !== group.similar); // ese va destacado aparte
     return el('article', { class: 'group' },
       el('h3', {}, name),
       el('p', { class: `badge ${tone[group.result]}` }, group.result),
       el('p', {}, 'Masa segura: ', el('strong', {}, mass(group.safe)), ' · Masa dudosa: ', el('strong', {}, mass(group.doubt)), ' · Umbral: 50\u00a0000\u00a0kg'),
       group.crossing && el('p', {}, `El acumulado seguro, ordenado por fecha y línea, pasa de 50\u00a0000\u00a0kg el ${U.formatDate(group.crossing.date)}, en la línea ${group.crossing.line}.`),
-      group.reasons.length > 0 && el('ul', {}, ...group.reasons.map((r) => el('li', {}, r))),
+      group.byRepeats && warn(`Supera solo contando filas con importador y referencia repetidos: con una sola fila por referencia la masa segura sería ${mass(group.safe - group.surplus)}. Comprueba si están duplicadas.`),
+      group.similar && warn(group.similar),
+      reasons.length > 0 && el('ul', {}, ...reasons.map((r) => el('li', {}, r))),
       group.near && warn('Aviso propio, no legal: la masa segura llega al 80 % del umbral (40\u00a0000\u00a0kg) o más.'),
       apart > 0 && warn(`Electricidad o hidrógeno: ${count(apart, 'fila', 'filas')} (${mass(group.apartGrams)} declarados) que no suman. El art. 2 bis no se les aplica (art. 2 bis.4): revísalas aparte.`),
       sectors.length
@@ -107,7 +127,7 @@
           el('div', {}, U.clip(r.importer), r.ref && el('span', { class: 'sub' }, `${U.clip(r.ref)}${r.repeated ? ' · repetida' : ''}`)),
           U.formatDate(r.date),
           el('div', {}, r.code, el('span', { class: 'sub' }, `Origen ${r.country}`)),
-          mass(r.grams),
+          el('div', {}, mass(r.grams), r.ambiguous && el('span', { class: 'sub' }, '¿miles?')),
         ]), [5])
       : el('p', {}, 'No hay filas válidas.'));
     $('pagina').textContent = total
@@ -125,6 +145,8 @@
     meta = null;
     page = 0;
     $('resultados').hidden = true;
+    $('confirmado').checked = false;
+    $('confirmacion').hidden = true;
     for (const id of ['resumen', 'avisos', 'grupos', 'rechazadas', 'repetidas', 'filas', 'pagina', 'errores', 'estado']) $(id).replaceChildren();
   }
 
@@ -140,7 +162,7 @@
     const { name, bytes } = current;
     try {
       meta = { name, today: U.localToday(), decimal: $('decimal').value };
-      result = U.review(U.readCsv(bytes, meta));
+      result = U.review(U.readCsv(bytes, meta), { confirmed: $('confirmado').checked });
       page = 0;
       renderSummary();
       renderGroups();
@@ -203,10 +225,15 @@
     current = { name: 'ejemplo-ficticio.csv', bytes: new TextEncoder().encode(U.sample()) };
     analyze('Análisis terminado');
   });
-  $('decimal').addEventListener('change', () => { if (current) analyze('Recalculado'); });
+  $('decimal').addEventListener('change', () => {
+    $('confirmado').checked = false; // lo confirmado era sobre el otro separador
+    if (current) analyze('Recalculado');
+  });
+  $('confirmado').addEventListener('change', () => { if (current) analyze('Recalculado'); });
   $('borrar').addEventListener('click', () => {
     loadId++;
     clear();
+    $('decimal').value = ',';
     $('estado').textContent = 'Datos borrados.';
     $('fichero').focus();
   });

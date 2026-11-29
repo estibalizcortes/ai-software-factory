@@ -32,7 +32,7 @@ test('CA1: separadores, comillas, codificaciones y cabeceras sin mayúsculas ni 
   for (const input of [bytes(text), bytes(`\ufeff${text}`), latin, utf16(false), utf16(true), bytes(withTabs), bytes(withCommas)]) {
     const file = U.readCsv(input, { today: TODAY });
     assert.deepEqual(file.rejected, []);
-    assert.deepEqual(file.valid, [{ line: 2, importer: 'Añ;1', date: '2026-03-02', code: '72085120', country: 'TR', grams: 1000500, ref: '' }]);
+    assert.deepEqual(file.valid, [{ line: 2, importer: 'Añ;1', date: '2026-03-02', code: '72085120', country: 'TR', grams: 1000500, ambiguous: false, ref: '' }]);
     assert.match(file.notes.join(' '), /Columnas desconocidas.*nota/);
   }
   assert.match(U.readCsv(latin, { today: TODAY }).notes.join(' '), /Windows-1252/);

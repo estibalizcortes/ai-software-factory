@@ -5,7 +5,7 @@ Registro retributivo e indicadores de brecha de género para empresas en España
 - Registro: media y mediana por sexo, anual y por hora, por grupo o puesto, por agrupación de igual valor y por concepto.
 - Los siete indicadores del informe de brecha.
 - Avisos del 5 % / 25 % según plantilla, con espacio para la justificación.
-- Respuesta imprimible a solicitudes de información retributiva, con su plazo: retribución propia y medias por sexo, anuales y por hora, del total, el salario base y cada concepto, con el número de perceptores. Aviso interno (no se imprime) de los conceptos con solo una o dos personas de un sexo.
+- Respuesta imprimible a solicitudes de información retributiva, con su plazo: retribución propia y medias por sexo, anuales y por hora, del total, el salario base y cada concepto, con el número de perceptores. Aviso interno (no se imprime) de los conceptos con una o dos personas de un sexo, también al descontar a quien solicita.
 - Recordatorio de obligaciones según plantilla: registro, justificación, información anual a la plantilla sobre su derecho y periodo y destinatarios del informe de brecha.
 - Exportación CSV e informe en PDF desde el navegador.
 

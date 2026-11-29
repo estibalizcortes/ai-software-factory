@@ -185,9 +185,12 @@
     const concepts = listConcepts(data.concepts);
     const averages = concepts.map((c) => compare(peers, c));
     // n: en el total, toda la agrupación; en cada concepto, solo quienes lo perciben.
-    const small = averages.flatMap(({ key, label, annual }) => SEXES
-      .filter((s) => annual[s].n > 0 && annual[s].n < SMALL_GROUP)
-      .map((sex) => ({ key, label, sex, n: annual[sex].n })));
+    // others: n sin quien solicita, que conoce su importe y puede descontarlo de la media.
+    const small = concepts.flatMap((c, i) => SEXES.map((sex) => {
+      const { n } = averages[i].annual[sex];
+      const included = sex === person.sex && (c.everyone || c.amount(person) > 0);
+      return { key: c.key, label: c.label, sex, n, others: n - (included ? 1 : 0) };
+    }).filter((s) => s.n > 0 && s.others < SMALL_GROUP));
     return {
       id, sex: person.sex, dimension, group: person[field], hours: person.hours,
       own: concepts.map((c) => ({ label: c.label, annual: c.amount(person), hourly: c.amount(person) / person.hours })),

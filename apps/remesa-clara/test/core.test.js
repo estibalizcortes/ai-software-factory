@@ -464,7 +464,7 @@ test('CA11: identificador de acreedor sin distinguir mayúsculas ni espacios; si
     }
     for (const signs of ['ES81000B-00000000', 'ES81000.B00000000']) {
       assert.deepEqual(check(signs).counts, { error: 0, aviso: 1 }, signs);
-      assert.match(checkCreditorId(signs).message, /^longitud 17/);
+      assert.match(checkCreditorId(signs).message, /^lleva caracteres que no son letras ni cifras/);
     }
     // Un signo fuera del juego SEPA sigue dando su propio aviso de caracteres.
     assert.deepEqual(check('ES81000B00000000\u00a0').counts, { error: 0, aviso: 2 });
@@ -555,6 +555,112 @@ test('CA13: dirección híbrida con más de dos AdrLine o alguna de más de 70 c
     const tx = version.startsWith('pain.008') ? debit : transfer;
     const xml = message({ version, txs: [tx()] }).replace('<PmtId>', `${address('UltmtDbtr', 'a', 'b', 'c')}<PmtId>`);
     assert.deepEqual(run(xml).findings, [], version);
+  }
+});
+
+const creditorFindings = (version, creditor) => run(message({ version, creditor })).findings
+  .filter((f) => f.field === 'CdtrSchmeId').map((f) => `${f.level} ${f.message.split('»: ').at(-1)}`);
+
+test('M1: un identificador de acreedor con signos nunca queda sin aviso; longitud sin signos', () => {
+  // B0000000 (sin signos) + «ES00» → 11·10^13 + 142800; 10^13 ≡ 15 (mod 97); 11·15 ≡ 68; +16 = 84; control 98 − 84 = 14.
+  for (const version of ['pain.008.001.02', 'pain.008.001.08']) {
+    for (const id of ['ES14000B000-0000', 'ES14000B000/0000']) {
+      one(creditorFindings(version, id), /^aviso longitud 15; la habitual en España es 16; lleva caracteres que no son letras ni cifras/);
+    }
+    // El texto de los signos va al final de los demás avisos; los signos no alargan la longitud.
+    one(creditorFindings(version, 'ES81 000B-0000-0000'), /^aviso lleva espacios, [^;]*; lleva caracteres que no son/);
+    one(creditorFindings(version, 'DE98ZZZ-09999999999'), /^aviso no es español: [^;]*; lleva caracteres que no son/);
+  }
+});
+
+test('M1: barras en el identificador de acreedor, con aviso propio', () => {
+  for (const version of ['pain.008.001.02', 'pain.008.001.08']) {
+    const found = creditorFindings(version, 'ES81000//B0000//0000//');
+    assert.equal(found.length, 2, JSON.stringify(found));
+    assert.match(found[0], /^aviso lleva caracteres que no son/);
+    assert.match(found[1], /^aviso empieza o acaba en «\/» o contiene «\/\/»/);
+    for (const id of ['ES81000B00000000/', 'ES81000B0000//0000', 'ES81000B00000000/ /']) {
+      assert.ok(creditorFindings(version, id).some((f) => /^aviso empieza o acaba/.test(f)), id);
+    }
+    assert.ok(!creditorFindings(version, 'ES81000B0000/0000').some((f) => /empieza o acaba/.test(f)));
+    // También en el identificador de la operación.
+    const own = run(message({ version, creditor: null, txs: [debit({ creditor: 'ES81000B00000000//' })] }));
+    assert.equal(own.counts.error, 0);
+    assert.ok(own.findings.some((f) => f.op === 1 && /empieza o acaba/.test(f.message)));
+  }
+});
+
+test('M1: identificador de acreedor de más de 35 caracteres', () => {
+  for (const [version, level] of [['pain.008.001.02', 'aviso'], ['pain.008.001.08', 'error']]) {
+    const long = (n) => `ES81000B00000000${'-'.repeat(n - 16)}`;
+    for (const id of [long(36), long(216)]) {
+      const found = creditorFindings(version, id);
+      assert.ok(found.includes(`${level} supera el máximo de 35 caracteres.`), JSON.stringify(found));
+      assert.equal(run(message({ version, creditor: id })).counts.error, level === 'error' ? 1 : 0);
+    }
+    assert.ok(!creditorFindings(version, long(35)).some((f) => /35/.test(f)));
+    assert.ok(!creditorFindings(version, `  ${long(35)}  `).some((f) => /35/.test(f)));
+  }
+});
+
+// Sustituye el elemento de fecha completo y devuelve la gravedad de sus hallazgos y la fecha leída.
+function dated(version, inner) {
+  const name = version.startsWith('pain.008') ? 'ReqdColltnDt' : 'ReqdExctnDt';
+  const r = run(message({ version }).replace(new RegExp(`<${name}>.*</${name}>`), `<${name}>${inner}</${name}>`));
+  return { levels: r.findings.map((f) => f.level), date: r.operations[0].date, errors: r.counts.error };
+}
+const DAY = '2026-12-01';
+const TIME = `${DAY}T10:00:00`;
+
+test('B1: en .08, ReqdColltnDt es solo una fecha', () => {
+  assert.deepEqual(dated('pain.008.001.08', DAY), { levels: [], date: DAY, errors: 0 });
+  for (const inner of [TIME, `<Dt>${DAY}</Dt>`, `<DtTm>${TIME}</DtTm>`, `${DAY}<Dt>${DAY}</Dt>`]) {
+    const r = dated('pain.008.001.08', inner);
+    assert.ok(r.errors >= 1, inner);
+    assert.equal(r.date, '', inner);
+  }
+});
+
+test('B1: en .09, ReqdExctnDt lleva exactamente un Dt o un DtTm', () => {
+  for (const inner of [`<Dt>${DAY}</Dt>`, `<DtTm>${TIME}</DtTm>`, `<DtTm>${TIME}+01:00</DtTm>`]) {
+    assert.deepEqual(dated('pain.001.001.09', inner), { levels: [], date: DAY, errors: 0 }, inner);
+  }
+  for (const inner of [DAY, '', `<Dt>${DAY}</Dt><DtTm>${TIME}</DtTm>`, `<Dt>${DAY}</Dt><Dt>${DAY}</Dt>`, '<DtTm>basura</DtTm>',
+    `<DtTm>${DAY}</DtTm>`, `<Dt>${TIME}</Dt>`, `<Dt>${DAY}</Dt><Otro/>`, `<toString>${DAY}</toString>`, '<Dt/>']) {
+    const r = dated('pain.001.001.09', inner);
+    assert.ok(r.errors >= 1, inner);
+    assert.equal(r.date, '', inner);
+  }
+});
+
+test('B1: en .03 y .02 las formas de fecha nuevas no son error', () => {
+  for (const version of ['pain.001.001.03', 'pain.008.001.02']) {
+    for (const inner of [TIME, `<Dt>${DAY}</Dt>`, `<Dt>${DAY}</Dt><DtTm>${TIME}</DtTm>`, `<DtTm>${DAY}</DtTm>`, '<DtTm>basura</DtTm>', '']) {
+      assert.equal(dated(version, inner).errors, 0, `${version} ${inner}`);
+    }
+  }
+});
+
+test('B2: barras en InstrId', () => {
+  for (const version of VERSIONS) {
+    const tx = version.startsWith('pain.008') ? debit : transfer;
+    const withId = (id) => message({ version, txs: [tx()] }).replace('<PmtId>', `<PmtId><InstrId>${id}</InstrId>`);
+    for (const bad of ['/A', 'A/', 'A//B']) {
+      const r = run(withId(bad));
+      assert.deepEqual(r.findings.map((f) => [f.level, f.field]), [[/0[89]$/.test(version) ? 'error' : 'aviso', 'PmtId/InstrId']], version);
+    }
+    assert.deepEqual(run(withId('A/B')).findings, []);
+  }
+});
+
+test('B2: barras en OrgnlMndtId', () => {
+  for (const [version, level] of [['pain.008.001.02', 'aviso'], ['pain.008.001.08', 'error']]) {
+    const withId = (id) => message({ version })
+      .replace('</MndtRltdInf>', `<AmdmntInfDtls><OrgnlMndtId>${id}</OrgnlMndtId></AmdmntInfDtls></MndtRltdInf>`);
+    for (const bad of ['/A', 'A/', 'A//B']) {
+      assert.deepEqual(run(withId(bad)).findings.map((f) => [f.level, f.field.split('/').at(-1)]), [[level, 'OrgnlMndtId']], version);
+    }
+    assert.deepEqual(run(withId('A/B')).findings, []);
   }
 });
 
