@@ -13,7 +13,6 @@
   const MAX_COLUMNS = 200;
   const MAX_STRINGS = 500000;
   const MAX_TEXT = 1000; // caracteres por celda leída
-  const MAX_ERRORS = 1000;
   const EXCEL_ROWS = 1048576;
   const EXCEL_COLUMNS = 16384;
 
@@ -204,7 +203,7 @@
   // Formatos de fecha u hora incorporados; el resto se deduce del código del formato.
   const isDateId = (id) => (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
   // Se ignoran literales, rellenos y corchetes (colores, moneda), salvo las horas transcurridas [h], [mm], [s].
-  const isDateCode = (code) => /[dmyhs]/i.test(code.slice(0, 255).replace(/"[^"]*"|\\.|_.|\*.|\[(?![hms]+\])[^\]]*\]/gi, ''));
+  const isDateCode = (code) => /[dmyhsqw]/i.test(code.slice(0, 255).replace(/"[^"]*"|\\.|_.|\*.|\[(?![hms]+\])[^\]]*\]/gi, ''));
 
   async function readStyles(zip, part) {
     const doc = await readPart(zip, part);
@@ -212,6 +211,7 @@
     return kids(kid(doc, 'cellXfs'), 'xf').map(({ attrs }) => {
       const code = codes.get(attrs.numFmtId);
       return {
+        unknown: code === undefined && Number(attrs.numFmtId) >= 164, // formato propio sin definir
         date: code === undefined ? isDateId(Number(attrs.numFmtId)) : isDateCode(code),
         zeros: /^0{2,15}$/.test(code) ? code.length : 0, // «00000»: códigos con ceros a la izquierda
       };
@@ -283,7 +283,9 @@
     const number = Number(value);
     if (!NUMBER.test(value) || !Number.isFinite(number)) return { problem: 'Valor numérico no válido.' };
     const style = Number(cell.attrs.s || 0);
-    const format = styles[style] || { date: false, zeros: 0 };
+    // Sin estilo (0) la celda es un número corriente; cualquier otro tiene que estar definido.
+    const format = styles[style] || { unknown: style !== 0, date: false, zeros: 0 };
+    if (format.unknown) return { problem: 'La celda usa un formato que el libro no define y podría ser una fecha: ponle formato «Número» y guarda.' };
     if (format.date) return { problem: DATE };
     // Para «id» y «grupo»: los enteros se conservan cifra a cifra, aunque superen la precisión de un número.
     const text = /^\d+$/.test(value) ? value.padStart(format.zeros, '0') : String(number);
@@ -295,7 +297,7 @@
     const errors = [];
     const hiddenRows = [];
     let lastRow = 0;
-    const report = (line, column, message) => { if (errors.length < MAX_ERRORS) errors.push({ line, column, message }); };
+    const report = (line, column, message) => { if (errors.length < P.MAX_ERRORS) errors.push({ line, column, message }); };
 
     function readRow(row) {
       const cells = row.children;
@@ -337,7 +339,8 @@
     });
     const data = kids(sheet, 'sheetData');
     // Todo lo que quede dentro de sheetData es algo que no se ha leído.
-    if (sheet.name !== 'worksheet' || !MAIN.includes(sheet.uri) || data.length !== 1 || data[0].children.length) corrupt();
+    if (sheet.name !== 'worksheet' || !MAIN.includes(sheet.uri) || data.length !== 1 || data[0].children.length
+      || sheet.children.filter((c) => c.name === 'sheetData').length !== 1) corrupt();
 
     const width = records.length ? records[0].cells.length : 0;
     const header = (column) => {
@@ -348,8 +351,9 @@
       const first = records[0].line;
       const last = records[records.length - 1].line;
       for (const merge of kids(kid(sheet, 'mergeCells'), 'mergeCell')) {
-        const [from, to] = String(merge.attrs.ref).split(':').map(cellRef);
-        if (!to) corrupt();
+        const refs = String(merge.attrs.ref).split(':', 3);
+        if (refs.length !== 2) corrupt();
+        const [from, to] = refs.map(cellRef);
         if (from.row <= last && to.row >= first && from.column <= width) {
           report(Math.max(from.row, first), from.column, `Celdas combinadas (${merge.attrs.ref}): sepáralas y rellena cada celda.`);
         }
@@ -384,12 +388,14 @@
     if (workbook.name !== 'workbook' || !MAIN.includes(workbook.uri)) notWorkbook();
     const links = await relations(zip, main.target);
 
+    const byId = new Map(links.map((r) => [r.id, r]));
+    if (byId.size !== links.length) corrupt();
     const sheets = kids(kid(workbook, 'sheets'), 'sheet').map(({ attrs }) => {
       const id = attrs[Object.keys(attrs).find((k) => k.endsWith(':id'))];
       return {
         name: attrs.name || '(sin nombre)',
         hidden: Boolean(attrs.state) && attrs.state !== 'visible',
-        link: links.find((r) => r.id === id),
+        link: byId.get(id),
       };
     });
     const chosen = sheets.find((s) => !s.hidden && s.link && s.link.type.endsWith('/worksheet'));

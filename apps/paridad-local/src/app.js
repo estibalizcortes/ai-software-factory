@@ -180,7 +180,9 @@
   function showErrors(errors, unit = 'Línea') {
     const shown = errors.slice(0, 50).map((e) => el('li', {},
       `${e.line ? `${unit} ${e.line}` : 'Fichero'}${e.column ? `, ${e.column}` : ''}: ${e.message}`));
-    if (errors.length > shown.length) shown.push(el('li', {}, `… y ${errors.length - shown.length} errores más.`));
+    const rest = errors.length - shown.length;
+    // Con el tope alcanzado la revisión se interrumpió: el recuento sería engañoso.
+    if (rest > 0) shown.push(el('li', {}, errors.length >= P.MAX_ERRORS ? '… y hay más errores.' : `… y ${rest} errores más.`));
     $('errores').replaceChildren(el('p', {}, el('strong', {}, 'No se ha calculado nada. Corrige el fichero:')), el('ul', {}, ...shown));
   }
 

@@ -4,7 +4,7 @@
   'use strict';
 
   const MAX_DEPTH = 64;
-  const MAX_ELEMENTS = 500000; // elementos retenidos en memoria; los que consume quien llama no cuentan
+  const MAX_NODES = 1000000; // elementos y atributos retenidos en memoria; lo que consume quien llama no cuenta
   const MAX_ATTRIBUTES = 100;
 
   class XmlError extends Error {
@@ -90,14 +90,14 @@
 
     const stack = [];
     let rootNode = null;
-    let elements = 0;
+    let retained = 0;
 
     // Al cerrarse es siempre el último hijo de su padre.
     function close({ node, mark }) {
       const parent = stack[stack.length - 1];
       if (consume && parent && consume(node, parent.node, stack.length)) {
         parent.node.children.pop();
-        elements = mark;
+        retained = mark;
       }
     }
 
@@ -155,8 +155,9 @@
       if (prefix && !scope[prefix]) fail(`Prefijo «${clip(prefix)}» sin declarar.`);
       const node = { name: raw.slice(colon + 1), uri: scope[prefix] || '', attrs, children: [], text: '' };
 
-      const mark = elements;
-      if (++elements > MAX_ELEMENTS) fail('El fichero tiene demasiados elementos.');
+      const mark = retained;
+      retained += 1 + attributes.size;
+      if (retained > MAX_NODES) fail('El fichero tiene demasiados elementos o atributos.');
       if (parent) parent.node.children.push(node);
       else if (rootNode) fail('Hay más de un elemento raíz.');
       else rootNode = node;

@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseFile } = require('../src/xlsx.js');
 const { analyze } = require('../src/stats.js');
+const { parsePayroll, MAX_ERRORS } = require('../src/csv.js');
+const { csvCell } = require('../src/export.js');
 const { zip, workbook, worksheet, sheetData, relationships, MAIN, REL } = require('./xlsx-build.js');
 
 const HEADER = ['id', 'sexo', 'grupo', 'horas', 'salario_base'];
@@ -203,7 +205,7 @@ test('XML hostil o estructura inesperada', async () => {
   await rejects(sheet(`<worksheet xmlns="${MAIN}"><sheetData>`), /XML no válido/);
   await rejects(sheet(worksheet('<row><c><v>&otra;</v></c></row>')), /Entidad no admitida/);
   await rejects(sheet(Buffer.from([0x3c, 0xff, 0x3e])), /dañado/);
-  await rejects(sheet(worksheet('', { after: '<a/>'.repeat(500001) })), /demasiados elementos/);
+  await rejects(sheet(worksheet('', { after: '<a/>'.repeat(1000001) })), /demasiados elementos/);
   for (const data of [
     '<row r="2"/><row r="2"/>', '<row r="3"/><row r="2"/>', '<row r="1048577"/>', '<row r="1"><c r="A2"><v>1</v></c></row>',
     '<row><c r="B1"/><c r="A1"/></row>', '<row><c r="XFE1"/></row>', '<row><c r="1A"/></row>', '<row><c><v>1</v><v>2</v></c></row>',
@@ -246,4 +248,38 @@ test('10 000 filas de .xlsx en menos de 2 s', async () => {
   const a = analyze(ok(await parseFile(bytes)));
   assert.equal(a.rowCount, 10000);
   assert.ok(performance.now() - t < 2000, `${performance.now() - t} ms`);
+});
+
+test('revisión independiente de la v0.2: casos hostiles y de formato', async () => {
+  const sheets = Array.from({ length: 20000 }, (_, i) => `<sheet name="h${i}" sheetId="${i + 1}" r:id="no"/>`).join('');
+  const links = Array.from({ length: 20000 }, (_, i) => [`x${i}`, 'worksheet', 'worksheets/sheet1.xml']);
+  const start = Date.now();
+  await rejects(workbook({ rows: [HEADER, ROW], parts: {
+    'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': relationships(links),
+  } }), /ninguna hoja/);
+  assert.ok(Date.now() - start < 2000);
+
+  // Un segundo sheetData de otro espacio de nombres no aporta personas.
+  const foreign = worksheet(sheetData([HEADER, ROW])).replace('</worksheet>',
+    `<z:sheetData xmlns:z="urn:z"><z:row r="3">${sheetData([['FANTASMA', ...ROW.slice(1)]]).slice(5, -6).replace(/<(\/?)(?=[a-z])/g, '<$1z:')}</z:row></z:sheetData></worksheet>`);
+  await rejects(workbook({ sheet: foreign }), /dañado/);
+
+  const dated = (styles, s) => parse({ data: sheetData([HEADER]) + `<row>${sheetData([ROW.slice(0, 4)]).slice(5, -6)}<c s="${s}"><v>45000</v></c></row>`, styles });
+  for (const code of ['WW', 'Q']) {
+    assert.match(messages(await dated(`<numFmts><numFmt numFmtId="164" formatCode="${code}"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs>`, 1)), /fecha/);
+  }
+  assert.match(messages(await dated('<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs>', 1)), /no define/);
+  assert.match(messages(await dated(undefined, 7)), /no define/);
+
+  await rejects(workbook({ rows: [HEADER, ROW], after: `<mergeCells><mergeCell ref="${'A1:'.repeat(5)}"/></mergeCells>` }), /dañado/);
+
+  const attributes = Array.from({ length: 100 }, (_, i) => `a${i}="1"`).join(' ');
+  await rejects(workbook({ rows: [HEADER, ROW], after: `<x ${attributes}/>`.repeat(12000) }), /demasiados elementos o atributos/);
+
+  const many = await parsePayroll(`id;sexo;grupo;horas;salario_base\n${'x;x;;x;x\n'.repeat(3000)}`);
+  assert.ok(many.errors.length >= MAX_ERRORS && many.errors.length < MAX_ERRORS + 10);
+
+  const cell = csvCell('complemento:Plus\n=HYPERLINK("http://example.invalid")');
+  assert.ok(!/[\r\n][\s"]*[=+\-@]/.test(cell), cell);
 });

@@ -73,7 +73,7 @@ Límites:
 | Columnas | 200 (hasta la GR) |
 | Cadenas compartidas | 500 000 |
 | Caracteres por celda | 1 000 |
-| Elementos XML retenidos a la vez, por parte | 500 000 |
+| Elementos y atributos XML retenidos a la vez, por parte | 1 000 000 |
 
 Decisiones:
 
@@ -82,7 +82,8 @@ Decisiones:
 - Los demás valores de fórmulas se usan tal como están guardados; no se recalcula nada.
 - Los códigos enteros se leen cifra a cifra. De los formatos de número solo se aplica el de ceros a la izquierda (`00000`); un código decimal se lee con punto (`1.1`), sin su formato.
 - Una celda combinada bloquea si toca las filas entre la cabecera y el último dato, dentro de las columnas de la cabecera.
-- Los mensajes muestran como máximo 50 errores; de las celdas problemáticas de un libro se recogen hasta 1 000.
+- Los mensajes muestran como máximo 50 errores; al llegar a 1 000 se deja de revisar y se dice que hay más.
+- Un formato propio sin definir en el libro bloquea la celda: podría ser una fecha.
 - No se admiten `.xls`, `.xlsb`, `.ods`, libros con contraseña ni ZIP64.
 
 ## Fuera de alcance (de momento)

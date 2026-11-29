@@ -134,6 +134,7 @@
   // Muy por encima de una empresa real; evita bloquear el navegador con un fichero equivocado.
   const MAX_ROWS = 50000;
   const MAX_GROUPS = 500;
+  const MAX_ERRORS = 1000; // al alcanzarlo se deja de revisar
 
   const SEX_WORDS = new Map([
     ['mujer', 'mujer'], ['femenino', 'mujer'], ['f', 'mujer'],
@@ -183,6 +184,7 @@
     const people = [];
 
     for (const record of body) {
+      if (errors.length >= MAX_ERRORS) break;
       const before = errors.length;
       const fail = (column, message) => errors.push({ line: record.line, column, message });
       if (record.cells.length < width || record.cells.slice(width).some((c) => c.trim() !== '')) {
@@ -229,7 +231,7 @@
     return { people: errors.length ? [] : people, concepts, errors };
   }
 
-  const api = { decodeBytes, detectDelimiter, parseDelimited, parseNumber, parsePayroll, validatePayroll, MAX_ROWS };
+  const api = { decodeBytes, detectDelimiter, parseDelimited, parseNumber, parsePayroll, validatePayroll, MAX_ROWS, MAX_ERRORS };
   root.Paridad = Object.assign(root.Paridad || {}, api);
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);
