@@ -10,5 +10,8 @@ Fábrica de software autónoma. © 2026 estibalizcortes — [todos los derechos 
 | [Parcela Clara](apps/parcela-clara/) | Revisión por lotes de geolocalizaciones de parcelas (EUDR) y GeoJSON de salida, sin que salgan del equipo |
 | [Plazo Claro](apps/plazo-claro/) | Recálculo de tiempos de espera y plazos de atención a la clientela (Ley 10/2025) a partir de CSV, sin que salgan del equipo |
 
+## Comercialización
+[Plan de validación](docs/PLAN-VALIDACION.md): orden, calendario, guion y cautelas. Ningún producto se vende ni se publica todavía.
+
 ## Memoria de la fábrica
 [Estado](factory/STATE.md) · [Cartera](factory/PORTFOLIO.md) · [Decisiones](factory/DECISIONS.md) · [Pendiente](factory/BACKLOG.md) · [Bloqueos](factory/BLOCKERS.md) · [Registro](factory/RUNLOG.md) · [Sistema de trabajo](factory/SYSTEM.md)

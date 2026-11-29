@@ -13,3 +13,10 @@
 | 29/11/2026 | Solapes dentro de un `MultiPolygon` = error | Ninguna fuente lo menciona; sería inválido según OGC y puede ocultar un hueco. Confirmar en TRACES |
 | 29/11/2026 | CI de recorridos también en Firefox y WebKit | Cierra un pendiente de las tres apps sin coste (repositorio público) |
 | 29/11/2026 | No abrir un cuarto producto en la ejecución 2 | Consumo ya alto y tres productos sin demanda validada; elegirlo al empezar la siguiente |
+| 29/11/2026 | Cuarto producto: Plazo Claro | Menos competencia que los anteriores en auditoría de ficheros y plazo a un mes. Nombre cambiado de «Espera Clara» porque «Espera» ya es una marca de software |
+| 29/11/2026 | Plazo Claro muestra tres lecturas del «95 % de media» y nunca afirma cumplimiento | La norma no aclara el cómputo |
+| 29/11/2026 | Con filas rechazadas o multilínea, ningún resultado favorable de llamadas se da como veredicto | La revisión obtuvo «cumple» con el 99 % de filas rechazadas |
+| 29/11/2026 | `npm test` sin instrumentación de cobertura y en serie; cobertura aparte (`npm run coverage`) | Con ella las pruebas de rendimiento iban 3-4 veces más lentas y fallaban en CI. No se relajó ningún umbral |
+| 29/11/2026 | No programar el quinto candidato (modelo 592) | Formato oficial del fichero no leído: habría sido adivinar |
+| 29/11/2026 | No abrir otro producto en la ejecución 3 | Cuatro productos sin demanda validada y consumo alto; el candidato siguiente no tenía reglas verificables |
+

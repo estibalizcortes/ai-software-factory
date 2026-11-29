@@ -28,3 +28,10 @@ Los pies de commit se pasan en `COMMIT_TRAILER`. El script no sustituye a la rev
 - 29/11/2026: devolver los arreglos al mismo revisor encontró una regresión que las pruebas no veían.
 - 29/11/2026: en cada encargo a un subagente, prohibir expresamente las herramientas de memoria y los conectores.
 - 29/11/2026: en una ejecución anterior el bloqueo quedó sin liberar: subir trabajo a medias como «pendiente de revisión» permitió retomarlo.
+- 29/11/2026 (ej. 3): consultar la CI tras cada push, también los de solo documentación: dos fallos intermitentes pasaron una hora sin verse.
+- 29/11/2026 (ej. 3): las pruebas de rendimiento se miden sin instrumentación de cobertura y con los ficheros en serie.
+- 29/11/2026 (ej. 3): si el producto aplica una norma, el encargo de revisión incluye cotejar citas y excepciones en la fuente: así apareció el fallo crítico de Plazo Claro.
+- 29/11/2026 (ej. 3): antes de elegir producto, comprobar que el formato de entrada se puede leer en fuente primaria.
+- 29/11/2026 (ej. 3): no encargar órdenes de git a los subagentes (un `git merge` encargado fue denegado por el control de permisos y no se reintentó); integra solo el director.
+- Los caracteres invisibles en pruebas se escriben como escapes y se comprueba el fichero: la herramienta puede convertirlos en literales.
+
