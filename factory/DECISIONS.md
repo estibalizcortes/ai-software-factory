@@ -19,4 +19,9 @@
 | 29/11/2026 | `npm test` sin instrumentación de cobertura y en serie; cobertura aparte (`npm run coverage`) | Con ella las pruebas de rendimiento iban 3-4 veces más lentas y fallaban en CI. No se relajó ningún umbral |
 | 29/11/2026 | No programar el quinto candidato (modelo 592) | Formato oficial del fichero no leído: habría sido adivinar |
 | 29/11/2026 | No abrir otro producto en la ejecución 3 | Cuatro productos sin demanda validada y consumo alto; el candidato siguiente no tenía reglas verificables |
+| 29/11/2026 | Reparar antes de crear: Paridad Local v0.3 y Remesa Clara v0.2 tras cotejar en fuente primaria | El cotejo mostró que la respuesta del art. 10 no desglosaba por conceptos y que Remesa daba avisos donde las guías EPC exigen el dato |
+| 29/11/2026 | Remesa: las reglas de las guías 2025 son error solo en .09/.08; en .03/.02, aviso | Las guías leídas son de las versiones nuevas |
+| 29/11/2026 | Quinto producto: Umbral Claro (CBAM), con potencial comercial débil | Único candidato con reglas leídas en fuente primaria y alcance acabable; no hay formato oficial de entrada, así que es propio y se declara |
+| 29/11/2026 | Umbral Claro queda «en desarrollo» y la fábrica no edita su SPEC | Un control de permisos denegó la edición a un subagente; no se rodea (B6) |
+| 29/11/2026 | No abrir un sexto producto en la ejecución 4 | Umbral Claro sin cerrar, consumo alto y cinco productos sin demanda validada |
 

@@ -34,4 +34,9 @@ Los pies de commit se pasan en `COMMIT_TRAILER`. El script no sustituye a la rev
 - 29/11/2026 (ej. 3): antes de elegir producto, comprobar que el formato de entrada se puede leer en fuente primaria.
 - 29/11/2026 (ej. 3): no encargar órdenes de git a los subagentes (un `git merge` encargado fue denegado por el control de permisos y no se reintentó); integra solo el director.
 - Los caracteres invisibles en pruebas se escriben como escapes y se comprueba el fichero: la herramienta puede convertirlos en literales.
+- 29/11/2026 (ej. 4): cotejar en fuente primaria lo ya «terminado» encontró fallos funcionales; compensa antes de abrir producto.
+- 29/11/2026 (ej. 4): en herramientas que dan un veredicto sobre un umbral, encargar al revisor expresamente los falsos «no supera» (separadores, agrupación, miles): ahí salieron los defectos graves.
+- 29/11/2026 (ej. 4): las pruebas de maquetación a 375 px se hacen también con una fuente ancha; las del runner difieren de las locales.
+- 29/11/2026 (ej. 4): fijar en la SPEC solo lo que el criterio necesita (la tabla de formato contradijo arreglos de la revisión) y si un control deniega editarla, registrar el bloqueo: no editarla por otra vía.
+- 29/11/2026 (ej. 4): en los encargos web, prohibir `curl` y descargas por programa.
 

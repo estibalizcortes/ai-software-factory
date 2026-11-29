@@ -12,7 +12,8 @@ decisión son propios.
 | 1 | [Plazo Claro](../apps/plazo-claro/docs/BUSINESS.md) | Adaptación a la Ley 10/2025 hasta el 28/12/2026 (cálculo propio) | Cotejo humano del BOE y revisión jurídica (B5) | 3 conversaciones con consultoras de atención al cliente y 1 exportación seudonimizada |
 | 2 | [Parcela Clara](../apps/parcela-clara/docs/BUSINESS.md) | EUDR desde el 30/12/2026 con carácter general | Carga real en TRACES (B4) y revisión nativa del inglés y el francés | 5 importadores y ficheros defectuosos reales |
 | 3 | [Paridad Local](../apps/paridad-local/docs/BUSINESS.md) | Norma ya publicada; competencia media-alta | Revisión laboralista (B2) | 10 entrevistas con gestorías |
-| 4 | [Remesa Clara](../apps/remesa-clara/docs/BUSINESS.md) | Sin urgencia; disposición a pagar débil | Guías EPC y ficheros reales (B3) | Ofrecerla solo como complemento |
+| 4 | [Remesa Clara](../apps/remesa-clara/docs/BUSINESS.md) | Sin urgencia; disposición a pagar débil | Cotejo humano de las guías EPC y ficheros reales (B3) | Ofrecerla solo como complemento |
+| 5 | [Umbral Claro](../apps/umbral-claro/docs/BUSINESS.md) | El año natural del umbral CBAM cierra el 31/12; hay comprobadores gratuitos | SPEC al día (B6) y revisión jurídica | Preguntar a 3 gestorías aduaneras cómo controlan hoy las 50 t |
 
 ## Calendario de las dos con fecha (2026)
 
