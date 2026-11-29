@@ -150,6 +150,9 @@ const lowContrast = (page) => page.evaluate(() => {
     const font = fontFamily ? 'fuente ancha' : 'fuente del sistema';
     await page.evaluate((style) => Object.assign(document.body.style, style), { fontFamily, letterSpacing });
     await fits(page, `ejemplo, ${font}`);
+    // Los resultados van antes que la lista de límites, que sigue a la vista (CA13).
+    assert.ok((await page.locator('#resultados').boundingBox()).y < (await page.locator('#limites').boundingBox()).y);
+    assert.equal(await page.locator('#limites').isVisible(), true);
     await regionsMatch(page);
     // Los subtotales se leen en el móvil sin desplazar la tabla.
     assert.equal(await page.$$eval('#grupos .table-scroll', (all) => all.filter((n) => n.scrollWidth > n.clientWidth).length), 0, font);

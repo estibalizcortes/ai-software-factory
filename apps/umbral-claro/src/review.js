@@ -99,7 +99,9 @@
   // El lector ya entrega el importador en NFC, sin caracteres de formato y con los espacios colapsados.
   const importerKey = (importer) => importer.toUpperCase().normalize('NFC');
   const groupKey = (row) => `${importerKey(row.importer)}\u0000${row.date.slice(0, 4)}`;
-  const NEGLIGIBLE = /[^\p{L}\p{N}]/gu;
+  // Solo para avisar: sin espacios, signos, marcas, formas de compatibilidad ni caracteres ignorables.
+  const lookalike = (importer) => importer.normalize('NFKD').toUpperCase().normalize('NFKD')
+    .replace(/\p{Default_Ignorable_Code_Point}|[^\p{L}\p{N}]/gu, '');
 
   // «confirmed»: el usuario asegura que en «45,000» el separador es decimal.
   function review(file, { confirmed = false } = {}) {
@@ -159,11 +161,12 @@
       if (sum > LIMIT && !group.crossing) group.crossing = { date: row.date, line: row.line };
     }
 
-    // Masa segura que sobra si cada par repetido contara una sola vez (la menor).
+    // Masa segura que sobra si cada par repetido contara una sola vez (la menor); sin referencia, cada fila idéntica.
     const once = new Map();
     for (const row of rows) {
-      if (row.state !== 'COMPUTA' || !row.repeated) continue;
-      const key = `${groupKey(row)}\u0000${row.ref}`;
+      if (row.state !== 'COMPUTA' || (row.ref && !row.repeated)) continue;
+      const same = row.ref ? `ref\u0000${row.ref}` : `fila\u0000${row.date} ${row.code} ${row.country} ${row.grams}`;
+      const key = `${groupKey(row)}\u0000${same}`;
       const kept = once.get(key);
       if (kept !== undefined) groups.get(groupKey(row)).surplus += Math.max(kept, row.grams);
       once.set(key, Math.min(kept ?? row.grams, row.grams));
@@ -172,20 +175,21 @@
     // Lo máximo que podría sumar el grupo: segura, dudosa y, sin confirmar, los ambiguos leídos como miles.
     const reach = (group) => group.safe + group.doubt + (confirmed ? 0 : group.extra);
 
-    // Importadores que solo difieren en signos o espacios: pueden ser el mismo partido en dos.
+    // Importadores parecidos (ver «lookalike»): pueden ser el mismo partido en dos.
     const alike = new Map();
     for (const group of groups.values()) {
-      const key = `${importerKey(group.importer).replace(NEGLIGIBLE, '')}\u0000${group.year}`;
+      const key = `${lookalike(group.importer)}\u0000${group.year}`;
       if (alike.has(key)) alike.get(key).push(group);
       else alike.set(key, [group]);
     }
     for (const cluster of alike.values()) {
       if (cluster.length < 2 || cluster.reduce((sum, g) => sum + reach(g), 0) <= LIMIT) continue;
-      const first = cluster.slice(0, 4);
+      // Cada nombre se recorta una vez: repetirlo por cada grupo no escala con nombres enormes.
+      const first = cluster.slice(0, 4).map((g) => ({ of: g, label: `«${clip(g.importer)}», desde la línea ${g.line}` }));
       for (const group of cluster) {
-        const others = first.filter((g) => g !== group).slice(0, 3);
+        const others = first.filter((o) => o.of !== group).slice(0, 3);
         const more = cluster.length - 1 - others.length;
-        group.similar = `Importadores casi iguales (${others.map((g) => `«${clip(g.importer)}», desde la línea ${g.line}`).join('; ')}${more ? ` y ${more} más` : ''}) que juntos podrían pasar de 50 000 kg: si son el mismo, unifica el código.`;
+        group.similar = `Importadores casi iguales (${others.map((o) => o.label).join('; ')}${more ? ` y ${more} más` : ''}) que juntos podrían pasar de 50 000 kg: si son el mismo, unifica el código.`;
       }
     }
 

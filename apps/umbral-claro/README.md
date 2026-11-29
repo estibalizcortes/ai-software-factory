@@ -56,19 +56,32 @@ FICTICIO-A;2026-03-02;72085120;TR;1250,500;DOC-1/1
 Límites: 20 MB, 100 000 filas de datos y 200 columnas. No incluyas nombres ni otros datos personales que no
 hagan falta.
 
-**Ficheros separados por comas.** Una fila se rechaza («posible número partido por la coma») si una celda
-contigua a `masa_neta_kg`, anterior o posterior y sea cual sea su columna, viene sin comillas y son solo 1 a 3
-cifras (`…,TR,60,000`); también si la masa son 1 a 3 cifras sin comillas y la celda anterior, de una columna
-que no sea fecha, código ni país, son cifras sin comillas (`referencia,masa_neta_kg` con `50000,5`). Pon las
-celdas entre comillas o usa `;`. A cambio, se rechazan algunas filas correctas (por ejemplo, referencia
-numérica seguida de una masa entera menor de 1 000, ambas sin comillas). Un número partido con 4 o más
-decimales no se detecta.
+**Ficheros separados por comas: escribe la masa entre comillas** (o usa `;`). Una masa entre comillas está
+entera y no se rechaza por sus vecinas. Sin comillas, la fila se rechaza («posible número partido por la
+coma») si una celda vecina, también sin comillas, puede ser parte del número:
+
+- cualquiera de las dos son solo 1 a 3 cifras (`…,TR,60,000`);
+- la posterior, que no sea fecha, código ni país, empieza por 3 cifras (`60,000.00`, `60,000kg`) o son cifras
+  solas o seguidas de una unidad de peso habitual (`50000,0005`, `50000,5 kg`), y la masa son cifras (o
+  cifras con puntos de millares);
+- la anterior, que no sea fecha, código ni país, son cifras (o con puntos de millares) y la masa son solo
+  cifras (`referencia,masa_neta_kg` con `50000,5000`).
+
+A cambio se rechazan filas correctas, por ejemplo con una referencia numérica junto a una masa entera sin
+comillas. No se detecta una cola seguida de texto que no sea una de esas unidades (salvo que empiece por 3
+cifras). Además, con cualquier separador, una masa que empiece por un cero seguido de otra cifra (`000.00`,
+`007`) se rechaza.
 
 ### Importadores
-Se agrupan sin distinguir mayúsculas, en forma Unicode NFC, sin caracteres de formato (invisibles y controles
-bidireccionales, que tampoco se muestran) y con los espacios seguidos contados como uno. Si dos importadores
-del mismo año solo difieren en signos o espacios (`ACME SL` y `ACME-S.L.`) y juntos podrían pasar de
-50 000 kg, no se unen: ambos llevan un aviso y ninguno se da como «NO SUPERA».
+- **Se suman juntos** los que solo difieren en mayúsculas (según Unicode: `ß` equivale a `SS`), en forma NFC
+  (cómo se codifica un mismo acento), en caracteres de formato (invisibles y controles bidireccionales, que
+  tampoco se muestran) o en espacios repetidos o en los extremos.
+- **Solo se avisa**: si en un mismo año quedan iguales al quitar además espacios, signos, acentos y otras
+  marcas (`COMPAÑIA`/`COMPANIA`), formas de compatibilidad (NFKD: ancho completo) y caracteres ignorables
+  (`U+3164`), y juntos podrían pasar de 50 000 kg, no se unen: ambos llevan el aviso y ninguno se da como
+  «NO SUPERA».
+- **Ni se suman ni se avisan** las letras parecidas de otros alfabetos (homóglifos, como la `А` cirílica) ni
+  las que Unicode no descompone (`ø`, `ł`). Revisa los códigos de importador.
 
 ### Valores ambiguos
 Es ambigua la masa de 1 a 3 cifras (sin cero inicial), el separador decimal elegido y exactamente 3 cifras:
@@ -99,8 +112,9 @@ Por importador y año, entre todos los sectores y en gramos enteros:
 - **INDETERMINADO**: lo demás.
 
 Desde 40 000 kg seguros (80 %) hay un aviso: es un **criterio propio, no legal**. Un par `importador` +
-`referencia` repetido se avisa y sus filas siguen contando; si un importador supera solo gracias a ellas, su
-tarjeta lo dice y da la masa segura que quedaría contando una fila por referencia (la menor).
+`referencia` repetido se avisa y sus filas siguen contando. Si un importador supera solo gracias a filas
+repetidas, su tarjeta lo dice y da la masa segura que quedaría contando una por referencia (la menor) o, sin
+referencia, una de cada grupo de filas idénticas en importador, fecha, código, origen y masa.
 
 ## Decisiones donde la especificación no llegaba
 - Un código de país que no esté en ISO 3166-1 ni en la lista de arriba (por ejemplo `EL` o `UK`) rechaza la

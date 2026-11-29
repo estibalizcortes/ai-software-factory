@@ -84,7 +84,7 @@
       el('p', { class: `badge ${tone[group.result]}` }, group.result),
       el('p', {}, 'Masa segura: ', el('strong', {}, mass(group.safe)), ' · Masa dudosa: ', el('strong', {}, mass(group.doubt)), ' · Umbral: 50\u00a0000\u00a0kg'),
       group.crossing && el('p', {}, `El acumulado seguro, ordenado por fecha y línea, pasa de 50\u00a0000\u00a0kg el ${U.formatDate(group.crossing.date)}, en la línea ${group.crossing.line}.`),
-      group.byRepeats && warn(`Supera solo contando filas con importador y referencia repetidos: con una sola fila por referencia la masa segura sería ${mass(group.safe - group.surplus)}. Comprueba si están duplicadas.`),
+      group.byRepeats && warn(`Supera solo contando filas repetidas (mismo importador y referencia o, sin referencia, filas idénticas): contando una de cada, la masa segura sería ${mass(group.safe - group.surplus)}. Comprueba si están duplicadas.`),
       group.similar && warn(group.similar),
       reasons.length > 0 && el('ul', {}, ...reasons.map((r) => el('li', {}, r))),
       group.near && warn('Aviso propio, no legal: la masa segura llega al 80 % del umbral (40\u00a0000\u00a0kg) o más.'),

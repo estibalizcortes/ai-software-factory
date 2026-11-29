@@ -149,10 +149,17 @@
   const CHECKED = ['fecha_despacho', 'codigo_nc', 'pais_origen']; // columnas con formato propio
 
   // En un fichero separado por comas, «60,000» sin comillas son dos celdas y el recuento puede cuadrar igual.
+  // Lo que puede quedar antes de la coma: «60», «50000» o «1.234».
+  const HEAD = /^(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)$/;
+  // Y después: 3 cifras de millares seguidas de lo que sea («000.00», «000kg»), o cifras solas o con unidad.
+  const TAIL = /^(?:\d{3}(?!\d)|\d+(?:\.\d+)*\.?\s*(?:$|\(?(?:kgm?|kgs|kilos?|kilogramos?|grs?|g|tn?|tm|tons?|tonnes?|toneladas?|lbs?)(?![\p{L}\p{N}])))/iu;
   function splitNumber({ cells, quoted }, names, at) {
-    const bare = (i, pattern) => i >= 0 && i < cells.length && !quoted[i] && pattern.test(cells[i].trim());
+    if (quoted[at]) return false; // entre comillas la masa está entera
+    const bare = (i, pattern) => i >= 0 && i < cells.length && !quoted[i] && pattern.test(visible(cells[i]).trim());
+    const free = (i) => !CHECKED.includes(names[i]); // un código NC válido tras la masa no es una cola
     return bare(at - 1, SHORT) || bare(at + 1, SHORT)
-      || (bare(at, SHORT) && bare(at - 1, /^\d+$/) && !CHECKED.includes(names[at - 1]));
+      || (bare(at, HEAD) && free(at + 1) && bare(at + 1, TAIL))
+      || (bare(at, /^\d+$/) && free(at - 1) && bare(at - 1, HEAD));
   }
 
   // Devuelve la fila ya tipada o el motivo del rechazo (un texto).
@@ -169,6 +176,8 @@
     const country = raw.toUpperCase();
     if (!/^[a-z]{2}$/i.test(raw) || !COUNTRIES.has(country)) return '«pais_origen» no válido: dos letras ISO 3166-1 (o EU, XI, XC, XL, EA, XS, XK).';
     const mass = get('masa_neta_kg');
+    // «000.00» suele ser la cola de «60,000.00»: leído como número sería 0 kg.
+    if (/^0\d/.test(mass)) return '«masa_neta_kg» empieza por un cero seguido de otra cifra: ¿un número partido por una coma?';
     const grams = parseGrams(mass, decimal);
     if (grams === null) {
       const other = decimal === ',' ? '.' : ',';
@@ -207,7 +216,7 @@
       const { line, cells } = record;
       let row;
       if (cells.length !== names.length) row = `La fila tiene ${cells.length} celdas y la cabecera ${names.length}.`;
-      else if (delimiter === ',' && splitNumber(record, names, columns.get('masa_neta_kg'))) row = '«masa_neta_kg»: posible número partido por la coma: ponlo entre comillas o usa «;».';
+      else if (delimiter === ',' && splitNumber(record, names, columns.get('masa_neta_kg'))) row = '«masa_neta_kg»: posible número partido por la coma. Escribe la masa completa entre comillas en la celda «masa_neta_kg» (por ejemplo "1250") o separa el fichero con «;».';
       else row = toRow((name) => (columns.has(name) ? cells[columns.get(name)].trim() : ''), { today, decimal });
       if (typeof row === 'string') rejected.push({ line, reason: row });
       else valid.push({ line, ...row });

@@ -42,27 +42,6 @@
       </div>
       <p id="estado" role="status"></p>
       <div id="errores" role="alert"></div>
-      <div class="warning">
-        <h2 id="t-antes" tabindex="-1">Antes de fiarte del resultado</h2>
-        <ul id="limites"></ul>
-      </div>
-      <details>
-        <summary>Formato del fichero (propio de esta herramienta)</summary>
-        <p>CSV con cabecera; separador «;», «,» o tabulador; comillas dobles; UTF-8, UTF-16 con BOM o Windows-1252.</p>
-        <ul>
-          <li><code>importador</code> (obligatoria): EORI o código propio; se agrupa sin distinguir mayúsculas, espacios repetidos, caracteres invisibles ni formas de escribir los acentos.</li>
-          <li><code>fecha_despacho</code> (obligatoria): <code>AAAA-MM-DD</code> o <code>DD/MM/AAAA</code>; fecha real, desde el año 2000 y no posterior a hoy.</li>
-          <li><code>codigo_nc</code> (obligatoria): 8 o 10 cifras; admite espacios y puntos. No se comprueba que exista.</li>
-          <li><code>pais_origen</code> (obligatoria): dos letras (ISO 3166-1; también EU, XI, XC, XL, EA, XS y XK).</li>
-          <li><code>masa_neta_kg</code> (obligatoria): 0 o más, máximo 3 decimales, sin separador de miles. Si el fichero va separado por comas, pon entre comillas la masa y las celdas de al lado que sean solo cifras, o usa «;»: una celda de 1 a 3 cifras junto a la masa rechaza la fila.</li>
-          <li><code>referencia</code> (opcional): documento y partida.</li>
-        </ul>
-      </details>
-      <details>
-        <summary>Códigos del anexo I que computan</summary>
-        <p class="hint">Se compara por el comienzo del código.</p>
-        <div id="codigos"></div>
-      </details>
     </section>
 
     <div id="resultados" hidden>
@@ -112,6 +91,31 @@
         <ul id="fuentes"></ul>
       </section>
     </div>
+
+    <!-- Después de los resultados: en el móvil no los empuja fuera de la vista. -->
+    <section class="no-print" aria-labelledby="t-antes">
+      <div class="warning">
+        <h2 id="t-antes" tabindex="-1">Antes de fiarte del resultado</h2>
+        <ul id="limites"></ul>
+      </div>
+      <details>
+        <summary>Formato del fichero (propio de esta herramienta)</summary>
+        <p>CSV con cabecera; separador «;», «,» o tabulador; comillas dobles; UTF-8, UTF-16 con BOM o Windows-1252.</p>
+        <ul>
+          <li><code>importador</code> (obligatoria): EORI o código propio. <strong>Se suman juntos</strong> los que solo difieren en mayúsculas, en espacios repetidos o en los extremos, en caracteres invisibles de formato o en cómo codifica Unicode un mismo acento. <strong>Solo se avisa</strong>, sin sumarlos, cuando juntos podrían pasar de 50 000 kg y difieren además en espacios, signos, acentos y otras marcas (como «ñ» y «n»), formas de compatibilidad (como el ancho completo) u otros caracteres invisibles. Las letras parecidas de otros alfabetos (como la «А» cirílica) y las que Unicode no descompone (como «ø» o «ł») ni se suman ni se avisan.</li>
+          <li><code>fecha_despacho</code> (obligatoria): <code>AAAA-MM-DD</code> o <code>DD/MM/AAAA</code>; fecha real, desde el año 2000 y no posterior a hoy.</li>
+          <li><code>codigo_nc</code> (obligatoria): 8 o 10 cifras; admite espacios y puntos. No se comprueba que exista.</li>
+          <li><code>pais_origen</code> (obligatoria): dos letras (ISO 3166-1; también EU, XI, XC, XL, EA, XS y XK).</li>
+          <li><code>masa_neta_kg</code> (obligatoria): 0 o más, máximo 3 decimales, sin separador de miles. No empieza por un cero seguido de otra cifra. Si el fichero va separado por comas, escribe la masa entre comillas o usa «;»: sin comillas, la fila se rechaza cuando una celda de al lado puede ser parte del número (por ejemplo, solo cifras o cifras con unidad).</li>
+          <li><code>referencia</code> (opcional): documento y partida.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Códigos del anexo I que computan</summary>
+        <p class="hint">Se compara por el comienzo del código.</p>
+        <div id="codigos"></div>
+      </details>
+    </section>
     <noscript><p>Esta herramienta necesita JavaScript.</p></noscript>
   </main>
 

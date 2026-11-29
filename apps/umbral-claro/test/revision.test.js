@@ -16,7 +16,7 @@ const meta = { name: 'a.csv', today: TODAY, decimal: ',' };
 const STANDARD = HEADER.join(',');
 const SWAPPED = 'importador,fecha_despacho,codigo_nc,pais_origen,referencia,masa_neta_kg';
 const START = 'ESX,2026-03-02,72085120,TR';
-const SPLIT = /posible número partido por la coma: ponlo entre comillas o usa «;»/;
+const SPLIT = /posible número partido por la coma\. Escribe la masa completa entre comillas en la celda «masa_neta_kg».*«;»/;
 
 test('C1: un número partido por la coma rechaza la fila y no deja «NO SUPERA»', () => {
   const cases = [
@@ -28,8 +28,6 @@ test('C1: un número partido por la coma rechaza la fila y no deja «NO SUPERA»
     ['importador,fecha_despacho,codigo_nc,pais_origen,masa_neta_kg,otra', `${START},60,000`], // columna desconocida
     ['importador,fecha_despacho,codigo_nc,pais_origen,masa_neta_kg,', `${START},60,000`], // sin nombre
     ['importador,fecha_despacho,codigo_nc,pais_origen,,masa_neta_kg', `${START},60,000`],
-    [SWAPPED, `${START},1,"60000"`], // la anterior, sin comillas y de una cifra
-    [STANDARD, `${START},"60000",1`],
   ];
   for (const [header, row] of cases) {
     const file = read(`${header}\n${row}\n`);
@@ -45,9 +43,10 @@ test('C1: con comillas, con referencias de texto o con «;» y tabulador las fil
     [STANDARD, `${START},"60,000","000"`, 60000],
     [STANDARD, `${START},500,"12"`, 500000],
     [STANDARD, `${START},500,DOC-1`, 500000],
-    [STANDARD, `${START},500,1234`, 500000],
     [SWAPPED, `${START},DOC-1,500`, 500000],
     [SWAPPED, `${START},"60",500`, 500000],
+    [SWAPPED, `${START},1,"60000"`, 60000000], // N2: entre comillas la masa está entera
+    [STANDARD, `${START},"60000",1`, 60000000],
     ['importador,fecha_despacho,pais_origen,codigo_nc,masa_neta_kg,referencia', 'ESX,2026-03-02,TR,72085120,500,DOC', 500000],
     [HEADER.join(';'), `${START.replace(/,/g, ';')};500;1`, 500000],
     [HEADER.join('\t'), `${START.replace(/,/g, '\t')}\t500\t1`, 500000],
@@ -97,8 +96,8 @@ test('A1: importadores casi iguales que juntos pasarían de 50 t se avisan y nin
 // --- A2 ---
 test('A2: valor ambiguo es 1 a 3 cifras sin cero inicial, el separador elegido y 3 cifras', () => {
   const flags = (masses, decimal) => read(csv(masses.map((masa_neta_kg) => ({ masa_neta_kg }))), { decimal }).valid.map((r) => r.ambiguous);
-  assert.deepEqual(flags(['45,000', '1,000', '999,999', '0,500', '045,000', '1234,000', '45,00', '45,0', '45000'], ','),
-    [true, true, true, false, false, false, false, false, false]);
+  assert.deepEqual(flags(['45,000', '1,000', '999,999', '0,500', '1234,000', '45,00', '45,0', '45000'], ','),
+    [true, true, true, false, false, false, false, false]);
   assert.deepEqual(flags(['45.000', '0.500', '45.00'], '.'), [true, false, false]);
 });
 
@@ -161,4 +160,110 @@ test('B1: dice cuándo SUPERA solo gracias a filas repetidas', () => {
   }
   assert.equal(run([{ masa_neta_kg: '60000' }]).groups[0].byRepeats, false);
   assert.match(U.summaryCsv(run(times(2, { masa_neta_kg: '30000', referencia: 'D-1' })), meta), /;Sí;;0\r\n/);
+});
+
+// --- Segunda ronda ---
+// Disposiciones de columnas en las que un número partido cuadra en celdas porque falta otra.
+const LAYOUTS = [
+  [STANDARD, (n) => `${START},${n}`],
+  [SWAPPED, (n) => `${START},${n}`],
+  [STANDARD.replace(',referencia', ',observaciones'), (n) => `${START},${n}`],
+  [SWAPPED.replace(',referencia', ',observaciones'), (n) => `${START},${n}`],
+  ['masa_neta_kg,referencia,importador,fecha_despacho,codigo_nc,pais_origen', (n) => `${n},ESX,2026-03-02,72085120,TR`],
+  ['fecha_despacho,codigo_nc,pais_origen,masa_neta_kg,importador', (n) => `2026-03-02,72085120,TR,${n}`],
+];
+const NUMBERS = ['60,000', '60,000.00', '60,000.5', '60,000 kg', '60,000kg', '60,000.00 KG', '60,000 kg netos', '1,234,567',
+  '50000,5', '50000,0005', '50000,5000', '50000,5 kg', '50000,25kgs', '12500,2500 (t)', '1.234,5000', '60.000,50 kg'];
+
+test('N1: ninguna cola numérica tras una coma sin comillas deja una fila aceptada', () => {
+  for (const decimal of [',', '.']) {
+    for (const [header, row] of LAYOUTS) {
+      for (const number of NUMBERS) {
+        const file = read(`${header}\n${row(number)}\n`, { decimal });
+        assert.deepEqual([file.valid.length, file.rejected.length], [0, 1], `${decimal} | ${header} | ${number}`);
+      }
+    }
+  }
+  for (const number of ['60,000.00', '60,000.5', '60,000 kg', '50000,0005']) {
+    const file = read(`${STANDARD}\n${START},${number}\n`);
+    assert.match(file.rejected[0].reason, SPLIT, number);
+    assert.deepEqual(U.review(file).groups, []);
+  }
+  // Defensa aparte, con cualquier separador: «000.00» no son 0 kg.
+  for (const mass of ['000.00', '000', '00', '007', '0005']) {
+    assert.match(run([{ masa_neta_kg: mass }], { decimal: '.' }).rejected[0].reason, /empieza por un cero/, mass);
+  }
+  for (const mass of ['0', '0.5', '0.000']) assert.equal(run([{ masa_neta_kg: mass }], { decimal: '.' }).rows.length, 1, mass);
+});
+
+test('N2: la masa entre comillas no se rechaza por sus vecinas, ni reabre los casos de N1', () => {
+  const accepted = [
+    [STANDARD, `${START},"500",1234`, ',', 500000],
+    [STANDARD, `${START},"60,5",000`, ',', 60500],
+    [STANDARD, `${START},"60.5",5 kg`, '.', 60500],
+    [SWAPPED, `${START},50000,"5000"`, ',', 5000000],
+  ];
+  for (const [header, row, decimal, grams] of accepted) {
+    const file = read(`${header}\n${row}\n`, { decimal });
+    assert.deepEqual([file.rejected, file.valid[0]?.grams], [[], grams], row);
+  }
+  // Sin comillas, cifras que no pueden ser la cola de otra se aceptan.
+  for (const [row, decimal] of [['500,DOC-1', ','], ['500,26ES002801000001A1', ','], ['500,2026/17', ','], ['500,12 GALVANIZADO', ','], ['500,', ','], ['60.5,123456', '.']]) {
+    assert.deepEqual(read(`${STANDARD}\n${START},${row}\n`, { decimal }).rejected, [], row);
+  }
+  for (const [header, row] of [['importador,fecha_despacho,pais_origen,masa_neta_kg,codigo_nc', 'ESX,2026-03-02,TR,500,72085120'], [STANDARD.replace('pais_origen,masa_neta_kg', 'masa_neta_kg,pais_origen'), 'ESX,2026-03-02,72085120,500,TR,DOC']]) {
+    assert.deepEqual(read(`${header}\n${row}\n`).rejected, [], row);
+  }
+  // El número completo entre comillas llega entero: o no vale como masa o se lee con sus avisos.
+  for (const decimal of [',', '.']) {
+    for (const [header, row] of LAYOUTS) {
+      for (const number of [...NUMBERS, '000.00', '000', '0005']) {
+        const file = read(`${header}\n${row(`"${number}"`)}\n`, { decimal });
+        for (const g of U.review(file).groups) {
+          // Solo valen «60,000» y «50000,5» con su separador: 60 kg ambiguos o 50 000,5 kg.
+          assert.ok((decimal === ',' && ['60,000', '50000,5'].includes(number)), `${decimal} | ${header} | ${number}`);
+          assert.notEqual(g.result, NO);
+        }
+      }
+    }
+  }
+});
+
+test('N3: parecidos por acentos, marcas, ancho completo o caracteres ignorables se avisan sin sumarse', () => {
+  const filler = String.fromCodePoint(0x3164);
+  const wide = (s) => String.fromCodePoint(...[...s].map((c) => (c === ' ' ? 0x3000 : c.codePointAt(0) + 0xfee0)));
+  for (const [a, b] of [['ACME COMPAÑIA', 'ACME COMPANIA'], ['García SL', 'GARCIA SL'], [wide('ACME SL'), 'ACME SL'], [`ACME${filler}SL`, 'ACME SL'], [`ACME SL${filler}`, 'ACME SL'], [`AC${String.fromCodePoint(0x34f)}ME`, 'ACME']]) {
+    const result = run([{ importador: a, masa_neta_kg: '30000' }, { importador: b, masa_neta_kg: '30000' }]);
+    assert.deepEqual(result.groups.map((g) => [g.safe, g.result, Boolean(g.similar)]), [[30000000, 'INDETERMINADO', true], [30000000, 'INDETERMINADO', true]], `${a} / ${b}`);
+  }
+  // Homóglifos de otro alfabeto: documentado que no se detectan.
+  const cyrillic = run([{ importador: `${String.fromCodePoint(0x410)}CME`, masa_neta_kg: '30000' }, { importador: 'ACME', masa_neta_kg: '30000' }]);
+  assert.ok(cyrillic.groups.every((g) => g.result === NO && !g.similar));
+});
+
+test('N4: nombres enormes casi iguales no bloquean (menos de 3 s)', () => {
+  // Tres nombres de unos 5 MB y 2 000 cortos que quedan iguales a ellos: antes se recortaban en cada grupo.
+  const rows = [
+    ...[1, 2, 3].map((i) => ({ importador: `A${'.'.repeat(5e6 + i)}`, masa_neta_kg: '20000' })),
+    ...Array.from({ length: 2000 }, (_, i) => ({ importador: `A${i.toString(2).replace(/0/g, '-').replace(/1/g, '_')}`, masa_neta_kg: '20' })),
+  ];
+  const bytes = new TextEncoder().encode(csv(rows));
+  assert.ok(bytes.length > 15e6 && bytes.length <= U.MAX_BYTES);
+  const start = performance.now();
+  const result = U.review(U.readCsv(bytes, { today: TODAY }));
+  U.warnings(result);
+  const ms = performance.now() - start;
+  assert.equal(result.groups.length, 2003);
+  assert.match(result.groups[0].similar, /y 1999 más/);
+  assert.ok(ms < 3000, `${Math.round(ms)} ms`);
+});
+
+test('B1: también sin referencia, si SUPERA solo gracias a filas idénticas', () => {
+  const only = (rows) => run(rows).groups[0];
+  const twice = only(times(2, { masa_neta_kg: '30000' }));
+  assert.deepEqual([twice.result, twice.byRepeats, twice.safe - twice.surplus], ['SUPERA', true, 30000000]);
+  for (const other of [{ fecha_despacho: '2026-03-03' }, { codigo_nc: '76011010' }, { pais_origen: 'CN' }, { masa_neta_kg: '29999' }, { referencia: 'D-1' }]) {
+    assert.equal(only([{ masa_neta_kg: '30000' }, { masa_neta_kg: '30000', ...other }]).byRepeats, false, JSON.stringify(other));
+  }
+  assert.equal(only(times(3, { masa_neta_kg: '60000' })).byRepeats, false);
 });
