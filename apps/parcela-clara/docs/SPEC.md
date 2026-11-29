@@ -22,6 +22,11 @@ Fecha de aplicación según [L]: 30/12/2026 con carácter general (art. 38.2) y 
 personas físicas y micro o pequeñas empresas establecidas a 31/12/2024, salvo los productos
 ya cubiertos por el Reglamento (UE) 995/2010 (art. 38.3).
 
+El Reglamento Delegado (UE) 2026/2102 ([DOUE de 17/09/2026](https://eur-lex.europa.eu/eli/reg_del/2026/2102/oj/eng),
+leído de forma automatizada el 29/11/2026) cambia el anexo I: los productos añadidos se rigen
+desde el 30/12/2027 y se retiran otros (entre ellos cueros y pieles bovinos y la soja para
+siembra). La aplicación no comprueba qué productos están dentro del alcance.
+
 ## Criterios de aceptación (definidos antes de programar)
 
 ### Entrada

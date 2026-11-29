@@ -5,7 +5,8 @@ Estado: producto técnico listo para validar. **No se vende ni se publica todav�
 
 ## Contexto
 El Reglamento (UE) 2023/1115 (EUDR) se aplica desde el **30/12/2026** con carácter general y desde
-el 30/06/2027 a personas físicas y micro o pequeñas empresas establecidas a 31/12/2024, con
+el 30/06/2027 a personas físicas y micro o pequeñas empresas establecidas a 31/12/2024 (30/12/2027 a
+los productos añadidos por el Reglamento Delegado (UE) 2026/2102), con
 excepciones ([consolidado a 26/12/2025](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02023R1115-20251226),
 art. 38). Ha sufrido aplazamientos: confirmar la fecha antes de anunciarla. La geolocalización de las
 parcelas se entrega como GeoJSON con reglas propias
