@@ -97,6 +97,7 @@ Otras decisiones:
 | CA24 | Con alguna fila de llamadas rechazada, ningún resultado con alguna lectura favorable se da como veredicto: es «no concluyente (hay filas rechazadas)», en pantalla, impresión y CSV, sin color de cumplimiento. Esto sustituye lo que CA4-CA11 dirían para ese fichero. Cualquier fila del fichero de llamadas que ocupe varias líneas (campo entrecomillado, también en la cabecera) es la misma reserva, con su motivo: «no concluyente (hay filas de varias líneas)». El CSV de indicadores incluye las notas de los ficheros. |
 | CA25 | Con la exclusión de abandonos activa y alguno excluido, se muestra también el veredicto sin excluir y no se usa color de cumplimiento. Una llamada con `agente_conectado` nunca se excluye como abandono. |
 | CA26 | El informe impreso lista todos los festivos aplicados. El campo de fecha de corte muestra siempre la fecha usada. El aviso de sector y los errores de recálculo se anuncian. |
+| CA27 | Si el fichero de casos tiene filas que ocupan varias líneas, el aviso de que unas comillas mal puestas pueden haber absorbido casos se repite junto a los resultados de «Plazos» y en «Hallazgos», no solo en las notas del fichero. |
 
 ## Fuera de alcance
 

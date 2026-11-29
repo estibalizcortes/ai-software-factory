@@ -16,6 +16,28 @@ nunca modifica el fichero. Usuarios: pymes, asociaciones y gestorías.
 | CA6 | Sin red ni almacenamiento (comprobado en E2E), el contenido del XML nunca se interpreta como HTML, teclado, etiquetas, cabeceras de tabla, errores anunciados, sin desbordamiento horizontal a 375 px, funciona desde `file://`. |
 | CA7 | 10 000 operaciones se analizan en menos de 3 s; ningún fichero malicioso razonable cuelga el lector (sin expresiones regulares catastróficas ni recursión sin límite). |
 
+### Cotejo con las guías del EPC (v0.2, definidos antes de programar)
+
+Fuentes leídas el 29/11/2026 por lectura automatizada y parcial, sin cotejo humano: guías de
+implantación cliente-banco 2025 v1.0 (en vigor desde el 05/10/2025) de transferencias
+([EPC132-08](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2025-10/EPC132-08%20SCT%20C2PSP%20IG%202025%20V1.0.pdf))
+y adeudos básicos ([EPC130-08](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2025-10/EPC130-08%20SDD%20Core%20C2PSP%20IG%202025%20V1.0%20.pdf)),
+y [EPC153-22 v2.2](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC153-22%20v2.2%20EPC%20guidance%20document%20-%20Provision%20of%20Addresses%20under%20the%20EPC%20Payment%20Schemes.pdf)
+de direcciones. Las guías corresponden a pain.001.001.09 y pain.008.001.08: en .03 y .02 las
+reglas nuevas son avisos y nada que antes fuera aviso pasa a error.
+
+| # | Criterio |
+|---|----------|
+| CA8 | En .09/.08, la ausencia de `NbOfTxs` o `CtrlSum`, en cabecera o lote, es error. |
+| CA9 | En .09/.08, `ReqdExctnDt` / `ReqdColltnDt` ausente o ilegible es error; una fecha pasada sigue siendo aviso. |
+| CA10 | `MsgId`, `PmtInfId`, `EndToEndId` y `MndtId` que empiecen o acaben en «/» o contengan «//»: error en .09/.08 y aviso en .03/.02. |
+| CA11 | Identificador de acreedor: no distingue mayúsculas ni espacios (se quitan antes de validar, con aviso si los había) y los signos de la parte nacional (posición 8 en adelante) se ignoran al calcular el dígito de control. |
+| CA12 | Importe superior a 999999999,99: error en .09/.08 y aviso en .03/.02. |
+| CA13 | Dirección híbrida (`TwnNm` y `Ctry` con `AdrLine`) con más de dos `AdrLine` o alguna de más de 70 caracteres: aviso. El texto sobre el aplazamiento dice «en septiembre de 2026», cita EPC153-22 v2.2 y no menciona el día 9. |
+
+Antes de programar cada regla se lee su texto en la fuente; si no la respalda, no se endurece y
+se anota aquí.
+
 ## Reglas aplicadas
 
 | Comprobación | Gravedad |

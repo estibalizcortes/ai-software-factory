@@ -35,6 +35,19 @@ calculados **íntegramente en el navegador**. Referencia: Real Decreto-ley 39/20
 | CA20 | 10 000 filas de `.xlsx` se analizan en menos de 2 s. |
 | CA21 | La importación es accesible y no desborda a 375 px; los errores, avisos y resultados anteriores se retiran igual que con CSV. |
 
+### Derecho de información y obligaciones (v0.3, definidos antes de programar)
+
+Fuente leída el 29/11/2026 (lectura automatizada, sin cotejo humano):
+[copia del BOE-A-2026-24121 en el Congreso](https://www.congreso.es/constitucion/ficheros/leyes_espa/rdl_039_2026.pdf),
+arts. 10 y 11. Que el desglose por complementos alcance también a las medias es una
+**interpretación** pendiente de confirmar por un laboralista (B2).
+
+| # | Criterio |
+|---|----------|
+| CA22 | La respuesta del art. 10 da, para la agrupación de quien la pide y por sexo, la media anual y por hora de la retribución total, del salario base y de **cada** concepto retributivo del fichero, por separado. Cada concepto se promedia entre quienes lo perciben (como en el registro) y se dice cuántas personas de cada sexo lo perciben; sin perceptores de un sexo, «—», nunca 0. |
+| CA23 | El aviso interno de confidencialidad nombra cada concepto (y sexo) con una o dos personas perceptoras, además de la comparación total. No se imprime con la respuesta. |
+| CA24 | El panel de obligaciones recuerda, solo en lo que el texto leído respalde: informar cada año a la plantilla de su derecho de información (art. 10.3), el periodo que cubre el informe (art. 11.3) y a quién se facilita el indicador g) (art. 11.4). |
+
 ## Formato de entrada
 
 CSV o libro `.xlsx`. En ambos, la primera fila con contenido es la cabecera.
