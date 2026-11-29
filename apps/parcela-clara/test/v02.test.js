@@ -277,13 +277,13 @@ test('CA30: los valores del fichero no se traducen, no se reinterpretan ni añad
 });
 
 test('CA30: los controles de dirección de un valor o del nombre del fichero no llegan al mensaje', () => {
-  const bidi = '؜‎‏‪‫‬‭‮⁦⁧⁨⁩';
+  const bidi = '\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069';
   const content = collection(feature({ type: 'Point', coordinates: [200, 0] }, {}));
   const f = review([file(content, `a${bidi}b.geojson`)], DEFAULTS).files[0];
   for (const lang of LANGS) {
     const message = supplierMessage(f, lang);
     assert.match(message, /ab\.geojson/);
-    assert.doesNotMatch(message, /[؜‎‏‪-‮⁦-⁩]/);
+    assert.doesNotMatch(message, /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/);
   }
 });
 
