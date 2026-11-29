@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [paridad-local, remesa-clara, parcela-clara]
+        app: [paridad-local, remesa-clara, parcela-clara, plazo-claro]
         browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

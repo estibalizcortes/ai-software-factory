@@ -1,0 +1,12 @@
+{
+  "name": "plazo-claro",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Recálculo en el navegador de tiempos de espera y plazos de respuesta de la Ley 10/2025 a partir de exportaciones CSV",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage test/*.test.js",
+    "e2e": "node e2e/app.e2e.cjs"
+  }
+}
