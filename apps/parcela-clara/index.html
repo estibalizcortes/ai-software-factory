@@ -38,6 +38,7 @@
         <ul>
           <li>Coordenadas en WGS 84, orden longitud y latitud, truncadas a 6 decimales. No se reproyecta.</li>
           <li>Puntos y polígonos sin huecos, anillos cerrados y lados que no se cruzan ni se tocan.</li>
+          <li>Polígonos de un mismo <code>MultiPolygon</code> sin solapes ni lados comunes.</li>
           <li>Propiedades <code>ProducerName</code>, <code>ProducerCountry</code>, <code>ProductionPlace</code> y <code>Area</code>.</li>
           <li>No comprueba solapes entre parcelas distintas ni que las coordenadas caigan en el país declarado.</li>
         </ul>
@@ -58,8 +59,9 @@
             </label>
             <button type="button" id="geojson">Descargar GeoJSON</button>
           </div>
-          <p class="hint">Cada parte puede requerir su propia declaración. Cada declaración admite como máximo 10 000 productores. Cada parte tiene como máximo 25 000 000 bytes y 1 000 productores.</p>
+          <p class="hint">Cada parte puede requerir su propia declaración. Cada declaración admite como máximo 25 000 000 bytes sumando todos sus ficheros, 1 000 productores por mercancía y 10 000 productores en total: las partes divididas por tamaño no caben juntas en una misma declaración. Aquí cada parte tiene como máximo 25 000 000 bytes y 1 000 productores.</p>
         </div>
+        <p id="fallo" role="alert"></p>
         <div class="actions">
           <button type="button" id="csv-incidencias" class="secondary">Descargar incidencias (CSV)</button>
           <button type="button" id="csv-cambios" class="secondary">Descargar registro de cambios (CSV)</button>

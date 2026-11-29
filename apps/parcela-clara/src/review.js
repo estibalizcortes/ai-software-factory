@@ -1,14 +1,14 @@
 // Reglas de geometría y propiedades, límites y GeoJSON de salida. Script clásico: file:// y require() en Node.
 (function (root) {
   'use strict';
-  const { Rejected, Num, readFile, squash, clip, list } = typeof module !== 'undefined' ? require('./read.js') : root.Parcela;
+  const { MAX_PARCELS, Rejected, Num, readFile, squash, clip, list } = typeof module !== 'undefined' ? require('./read.js') : root.Parcela;
   const { XmlError } = typeof module !== 'undefined' ? require('./xml.js') : root.Parcela;
 
   const LIMITS = {
     files: 100,
     fileBytes: 30000000,
     totalBytes: 100000000,
-    parcels: 100000,
+    parcels: MAX_PARCELS,
     vertices: 1000000,
     work: 60000000, // pares de lados por fichero: un polígono de 10 000 vértices tiene como mucho 50 millones
     partBytes: 25000000,
@@ -101,6 +101,7 @@
   function ringProblem(v, budget) {
     const n = v.length;
     const next = (i) => v[(i + 1) % n];
+    const number = (i) => v[i].n ?? i + 1; // posición en el fichero, antes de eliminar repetidos
     for (let i = 0; i < n; i++) {
       if (Math.abs(next(i).x - v[i].x) > 180e6) return 'Un lado abarca más de 180° de longitud (antimeridiano): divide la parcela.';
     }
@@ -112,10 +113,10 @@
       const q = v[i];
       const r = next(i);
       if (orient(p, q, r) === 0 && Math.sign(p.x - q.x) === Math.sign(r.x - q.x) && Math.sign(p.y - q.y) === Math.sign(r.y - q.y)) {
-        return `El contorno forma un pico que vuelve sobre sí mismo en el vértice ${i + 1}.`;
+        return `El contorno forma un pico que vuelve sobre sí mismo en el vértice ${number(i)}.`;
       }
     }
-    // Barrido por longitud: solo se comparan lados cuyas cajas se solapan.
+    // Barrido por el eje en que el anillo es más largo: solo se comparan lados cuyas cajas se solapan.
     const minX = new Int32Array(n);
     const maxX = new Int32Array(n);
     const minY = new Int32Array(n);
@@ -128,30 +129,142 @@
       minY[i] = Math.min(a.y, b.y);
       maxY[i] = Math.max(a.y, b.y);
     }
-    const order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => minX[a] - minX[b]);
+    const [low, high] = bounds(v);
+    const [lo, hi, from, to] = high.x - low.x >= high.y - low.y ? [minX, maxX, minY, maxY] : [minY, maxY, minX, maxX];
+    const order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => lo[a] - lo[b]);
     for (let s = 0; s < n; s++) {
       const i = order[s];
-      for (let t = s + 1; t < n && minX[order[t]] <= maxX[i]; t++) {
+      for (let t = s + 1; t < n && lo[order[t]] <= hi[i]; t++) {
         const j = order[t];
         if (--budget.left < 0) {
           return 'No se ha podido comprobar que los lados no se cruzan dentro del límite de cálculo: divide la parcela o el fichero.';
         }
-        if (minY[j] > maxY[i] || maxY[j] < minY[i]) continue;
+        if (from[j] > to[i] || to[j] < from[i]) continue;
         const gap = Math.abs(i - j);
         if (gap === 1 || gap === n - 1) continue;
         if (touch(v[i], next(i), v[j], next(j))) {
-          return `Los lados que empiezan en los vértices ${Math.min(i, j) + 1} y ${Math.max(i, j) + 1} se cruzan, se tocan o se solapan.`;
+          const [a, b] = [number(i), number(j)].sort((x, y) => x - y);
+          return `Los lados que empiezan en los vértices ${a} y ${b} se cruzan, se tocan o se solapan.`;
         }
       }
     }
     return null;
   }
 
+  // --- Relación entre los polígonos de un «MultiPolygon» (anillos ya comprobados uno a uno) ---
+
+  const between = (v, a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+  const within = (a, b, p) => between(p.x, a.x, b.x) && between(p.y, a.y, b.y);
+  // Las cajas de los segmentos (o diagonales de caja) a–b y c–d no se tocan.
+  const apart = (a, b, c, d) => Math.max(a.x, b.x) < Math.min(c.x, d.x) || Math.max(c.x, d.x) < Math.min(a.x, b.x)
+    || Math.max(a.y, b.y) < Math.min(c.y, d.y) || Math.max(c.y, d.y) < Math.min(a.y, b.y);
+  function bounds(ring) {
+    const low = { x: Infinity, y: Infinity };
+    const high = { x: -Infinity, y: -Infinity };
+    for (const { x, y } of ring) {
+      low.x = Math.min(low.x, x);
+      low.y = Math.min(low.y, y);
+      high.x = Math.max(high.x, x);
+      high.y = Math.max(high.y, y);
+    }
+    return [low, high];
+  }
+
+  // Punto frente a anillo: 1 dentro, 0 en el borde, -1 fuera.
+  function side(m, ring) {
+    let odd = false;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      const o = orient(a, b, m);
+      if (o === 0 && within(a, b, m)) return 0;
+      if ((a.y > m.y) !== (b.y > m.y) && o === (b.y > a.y ? 1 : -1)) odd = !odd;
+    }
+    return odd ? 1 : -1;
+  }
+
+  // «overlap» (interiores comunes), «edge» (comparten un tramo), «touch» (solo puntos), null o «limit».
+  function relate(first, second, budget) {
+    let touched = false;
+    let shared = false;
+    for (const [P, Q] of [[first, second], [second, first]]) {
+      let outside = false;
+      let hits = 0;
+      for (let i = 0; i < P.ring.length; i++) {
+        if (--budget.left < 0) return 'limit';
+        const a = P.ring[i];
+        const b = P.ring[(i + 1) % P.ring.length];
+        if (apart(a, b, ...Q.box)) continue;
+        const cuts = [a, b];
+        let hit = false;
+        for (let j = 0; j < Q.ring.length; j++) {
+          if (--budget.left < 0) return 'limit';
+          const c = Q.ring[j];
+          const d = Q.ring[(j + 1) % Q.ring.length];
+          if (apart(a, b, c, d)) continue;
+          const o1 = orient(a, b, c);
+          const o2 = orient(a, b, d);
+          const o3 = orient(c, d, a);
+          const o4 = orient(c, d, b);
+          if (o1 * o2 > 0 || o3 * o4 > 0) continue;
+          if (o1 * o2 < 0 && o3 * o4 < 0) return 'overlap';
+          hit = true;
+          if (o1 === 0 && within(a, b, c)) cuts.push(c);
+        }
+        if (!hit) continue;
+        hits++;
+        touched = true;
+        // Cada tramo entre puntos de contacto está dentro, fuera o sobre el borde: lo dice su punto medio.
+        cuts.sort((p, q) => p.x - q.x || p.y - q.y);
+        for (let k = 1; k < cuts.length; k++) {
+          if (cuts[k].x === cuts[k - 1].x && cuts[k].y === cuts[k - 1].y) continue;
+          if ((budget.left -= Q.ring.length) < 0) return 'limit';
+          const s = side({ x: (cuts[k].x + cuts[k - 1].x) / 2, y: (cuts[k].y + cuts[k - 1].y) / 2 }, Q.ring);
+          if (s === 1) return 'overlap';
+          if (s === -1) outside = true;
+          if (s === 0) shared = true;
+        }
+      }
+      // Un lado que no toca el otro anillo está entero dentro o fuera; sin contactos basta mirar uno.
+      if (hits < P.ring.length) {
+        if (!hits) {
+          if ((budget.left -= Q.ring.length) < 0) return 'limit';
+          const [a, b] = P.ring;
+          if (side({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, Q.ring) === 1) return 'overlap';
+        }
+        outside = true;
+      }
+      if (!outside) return 'overlap'; // todo el borde de P está sobre Q: misma superficie
+    }
+    return shared ? 'edge' : touched ? 'touch' : null;
+  }
+
+  // Devuelve { kind, pair } ante el primer par inadmisible (o sin comprobar) y, si no, { touching: [pares] }.
+  function partsProblem(rings, budget) {
+    const parts = rings.map((ring, i) => {
+      const twice = ring.map((p) => ({ x: 2 * p.x, y: 2 * p.y })); // así los puntos medios siguen siendo enteros
+      return { ring: twice, box: bounds(twice), number: i + 1 };
+    }).sort((a, b) => a.box[0].x - b.box[0].x);
+    const touching = [];
+    for (let s = 0; s < parts.length; s++) {
+      for (let t = s + 1; t < parts.length && parts[t].box[0].x <= parts[s].box[1].x; t++) {
+        if (--budget.left < 0) return { kind: 'limit' };
+        if (apart(...parts[s].box, ...parts[t].box)) continue;
+        const kind = relate(parts[s], parts[t], budget);
+        if (!kind) continue;
+        const pair = [parts[s].number, parts[t].number].sort((a, b) => a - b);
+        if (kind !== 'touch') return { kind, pair };
+        touching.push(pair);
+      }
+    }
+    return { touching };
+  }
+
   function checkRing(raw, close, tally, budget) {
     if (!Array.isArray(raw) || !raw.length) bad('Hay un anillo vacío o que no es una lista de posiciones.');
     const points = [];
-    for (const value of raw) {
-      const p = position(value, tally);
+    for (const [index, value] of raw.entries()) {
+      const p = { ...position(value, tally), n: index + 1 };
       const last = points[points.length - 1];
       if (last && last.x === p.x && last.y === p.y) tally.duplicates++;
       else points.push(p);
@@ -180,16 +293,28 @@
       const p = position(value, tally);
       return { json: p.json, key: `${p.x} ${p.y};` };
     };
+    const outlines = []; // anillos sin la posición de cierre, para compararlos entre sí
     const polygon = (rings) => {
       if (array(rings).length > 1) bad('El polígono tiene huecos (más de un anillo): divide la parcela en polígonos sin huecos. No se borra ningún hueco.');
       const points = checkRing(rings[0], safe || geometry.autoClose, tally, budget);
+      outlines.push(points.slice(0, -1));
       return join([{ json: `[${points.map((p) => p.json).join(',')}]`, key: points.map((p) => `${p.x} ${p.y};`).join('') }]);
     };
     let shape;
     if (type === 'Point') shape = point(coordinates);
     else if (type === 'MultiPoint') {
       if (array(coordinates).length < 2) bad('Un «MultiPoint» necesita 2 posiciones o más.');
-      shape = join(coordinates.map(point));
+      const points = coordinates.map(point);
+      const first = new Map();
+      const same = [];
+      points.forEach(({ key }, i) => {
+        if (first.has(key)) same.push(`${first.get(key)} y ${i + 1}`);
+        else first.set(key, i + 1);
+      });
+      if (same.length) {
+        bad(`«MultiPoint» con posiciones iguales tras truncar a 6 decimales: ${same.slice(0, 10).join(', ')}${same.length > 10 ? ` y ${same.length - 10} pares más` : ''}.`);
+      }
+      shape = join(points);
     } else if (type === 'Polygon') shape = polygon(coordinates);
     else if (type === 'MultiPolygon') {
       if (!array(coordinates).length) bad('El «MultiPolygon» está vacío.');
@@ -202,6 +327,12 @@
           throw error;
         }
       }));
+      const { kind, pair, touching } = partsProblem(outlines, budget);
+      if (kind === 'limit') bad('No se ha podido comprobar dentro del límite de cálculo que los polígonos del «MultiPolygon» no se solapan: divide la parcela o el fichero.');
+      if (kind) {
+        bad(`Los polígonos ${pair.join(' y ')} del «MultiPolygon» ${kind === 'overlap' ? 'se solapan o uno contiene al otro' : 'comparten un tramo de lado'}: sepáralos o únelos en uno.`);
+      }
+      if (touching.length) warnings.push(`Polígonos del «MultiPolygon» que se tocan en algún punto: ${touching.length} pares (el primero, ${touching[0].join(' y ')}).`);
     } else bad(`Geometría «${clip(String(type))}» no admitida: usa «Point», «MultiPoint», «Polygon» o «MultiPolygon».`);
     return { json: `{"type":"${type}","coordinates":${shape.json}}`, key: `${type}${shape.key}`, tally, warnings };
   }
@@ -215,6 +346,7 @@
     const variants = new Map(); // nombre correcto → grafías encontradas
     const repeated = new Set();
     const ignored = [];
+    const nulls = [];
     for (const [key, value] of parcel.props) {
       const name = NAMES.find((n) => n.toLowerCase() === squash(key));
       if (!name) {
@@ -226,9 +358,11 @@
         variants.get(name).push(key);
         if (!options.safe) continue;
       }
-      if (out.has(name)) repeated.add(name);
+      if (value === null) nulls.push(name);
+      else if (out.has(name)) repeated.add(name);
       else out.set(name, value);
     }
+    if (nulls.length) note('cambio', `Propiedades con valor null tratadas como ausentes: ${list(nulls)}.`);
     // Una nota por propiedad: miles de grafías no multiplican los mensajes.
     for (const [name, keys] of variants) {
       if (options.safe) note('cambio', `Propiedad renombrada a «${name}»: antes ${list(keys)}.`);
@@ -249,7 +383,9 @@
         json.push(`"${name}":${JSON.stringify(value)}`);
       }
     }
-    if (!out.has('ProducerCountry') && !variants.has('ProducerCountry')) {
+    // Sin correcciones, una grafía errónea ya es error: no se añade además el de «ausente».
+    const misspelt = (name) => !options.safe && variants.has(name);
+    if (!out.has('ProducerCountry') && !misspelt('ProducerCountry')) {
       note(options.requireCountry ? 'error' : 'aviso', 'Falta el país del productor («ProducerCountry»).');
     }
 
@@ -258,7 +394,7 @@
       note('aviso', 'Opción «ganado» activa: comprueba si para ganado corresponde un polígono o puntos.');
     }
     if (!out.has('Area')) {
-      if (type === 'Point' && !variants.has('Area')) note('aviso', 'Punto sin «Area»: el sistema asumirá 4 ha.');
+      if (type === 'Point' && !misspelt('Area')) note('aviso', 'Punto sin «Area»: el sistema asumirá 4 ha.');
     } else {
       const area = checkArea(out.get('Area'), type === 'Point', options, note);
       if (area !== null) json.push(`"Area":${area}`);
@@ -306,7 +442,7 @@
   }
 
   function checkParcel(source, index, options, budget, notes) {
-    const parcel = { position: index + 1, id: source.id, line: source.line, excluded: false, feature: null, bytes: 0, producer: '', key: '', points: 0, work: 0 };
+    const parcel = { position: index + 1, id: clip(source.id, 200), line: source.line, excluded: false, feature: null, bytes: 0, producer: '', key: '', points: 0, work: 0 };
     const note = (level, message, line = source.line) => {
       if (level === 'error') parcel.excluded = true;
       notes.push({ level, message, parcel, line });

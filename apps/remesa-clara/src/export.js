@@ -5,7 +5,8 @@
 
   // Un texto que empiece como una fórmula puede ejecutarse; también tras un separador o un salto de línea,
   // porque quien abra el CSV puede elegir otro y partir la celda.
-  const FORMULA = /(^|[;,\t\r\n])((?:(?![\t\r\n])[\s"])*)(?=[=+\-@])/g;
+  // Una sola clase (\s sin tabulador ni saltos, y comillas): un grupo repetido desborda la pila.
+  const FORMULA = /(^|[;,\t\r\n])([ "\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*)(?=[=+\-@])/g;
 
   function csvCell(value) {
     if (value === null || value === undefined) return '';

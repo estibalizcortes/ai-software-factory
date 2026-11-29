@@ -192,7 +192,7 @@ test('CA3: nada se descarta en silencio; DOCTYPE, XML ajeno y codificaciones', (
   assert.equal(f.read, 1);
   assert.equal(f.exportable, 1);
   const warnings = messages(f, 'aviso').join('\n');
-  for (const pattern of [/NetworkLink/, /«vacío» no tiene geometría/, /<Polygon> que no cuelga/, /GroundOverlay/]) assert.match(warnings, pattern);
+  for (const pattern of [/NetworkLink/, /sin geometría reconocida.*«vacío»/, /<Polygon> que no cuelga/, /GroundOverlay/]) assert.match(warnings, pattern);
   const empty = one(kml('<NetworkLink/>'));
   assert.match(empty.error, /ninguna parcela/);
   assert.match(messages(empty, 'aviso').join(), /NetworkLink/);
@@ -439,6 +439,9 @@ test('CA10: coincide con un comprobador exhaustivo en 30 000 anillos aleatorios'
   assert.ok(simple > 1000);
 });
 
+// Peine con los dientes a lo largo del eje mayor: el peor caso del barrido.
+const wide = (teeth) => comb(teeth).map(([x, y]) => [x * 30, y]);
+
 test('CA10/CA21: polígonos enormes: cruce detectado y, sin presupuesto para comprobar, error', () => {
   const points = star(100000);
   [points[50000], points[50001]] = [points[50001], points[50000]];
@@ -446,11 +449,11 @@ test('CA10/CA21: polígonos enormes: cruce detectado y, sin presupuesto para com
   failsWith(polygon(points), /se cruzan/);
   assert.ok(Date.now() - start < 10000);
   start = Date.now();
-  failsWith(polygon(comb(7000)), /límite de cálculo/);
+  failsWith(polygon(wide(7000)), /límite de cálculo/);
   assert.ok(Date.now() - start < 10000, 'coste acotado');
   assert.match(ringProblem(star(100).map(([x, y]) => ({ x, y })), { left: 3 }), /límite de cálculo/);
   // El presupuesto es por fichero: no afecta al siguiente.
-  const report = batch([polygon(comb(7000)), polygon(star(100))]);
+  const report = batch([polygon(wide(7000)), polygon(star(100))]);
   assert.deepEqual(report.files.map((f) => f.exportable), [0, 1]);
 });
 
@@ -480,7 +483,7 @@ test('CA12: solo las cuatro propiedades, grafías y tipos', () => {
   failsWith(withProps('{"ProducerCountry":"CO","productionPlace":"a","PRODUCTIONPLACE":"b"}'), /varias propiedades/, { safe: true });
   assert.deepEqual(messages(one(withProps('{"producercountry":"CO"}')), 'error').length, 1, 'sin error duplicado de país ausente');
   for (const name of ['ProducerName', 'ProducerCountry', 'ProductionPlace']) {
-    for (const value of ['1', 'null', 'true', '[]', '{"a":1}']) {
+    for (const value of ['1', 'true', '[]', '{"a":1}']) {
       const props = name === 'ProducerCountry' ? `{"${name}":${value}}` : `{"ProducerCountry":"CO","${name}":${value}}`;
       failsWith(withProps(props), new RegExp(`«${name}» debe ser un texto`), { safe: true });
     }
@@ -512,13 +515,13 @@ test('CA14: «Area» en puntos', () => {
     assert.equal(areaOf(big, { cattle: true }).exportable, 1);
   }
   assert.match(messages(areaOf('0', { cattle: true }), 'error')[0], /0,0001/);
-  for (const value of ['"2"', 'null', 'true', '[1]', '{}']) assert.match(messages(areaOf(value), 'error')[0], /debe ser un número/, value);
+  for (const value of ['"2"', 'true', '[1]', '{}']) assert.match(messages(areaOf(value), 'error')[0], /debe ser un número/, value);
   for (const value of ['1e0', `1.${'1'.repeat(60)}`, '1E400']) assert.match(messages(areaOf(value), 'error')[0], /no es un número decimal admitido/, value);
   const converted = areaOf('" 2.50 "', { safe: true });
   assert.equal(converted.exportable, 1);
   assert.match(messages(converted, 'cambio').join(), /texto a número/);
   assert.match(output({ files: [converted] })[0], /"Area":2\.50[,}]/);
-  for (const value of ['"2,5"', '"abc"', '""', '"-1"', '"1e0"', 'null']) assert.equal(areaOf(value, { safe: true }).exportable, 0, value);
+  for (const value of ['"2,5"', '"abc"', '""', '"-1"', '"1e0"']) assert.equal(areaOf(value, { safe: true }).exportable, 0, value);
   assert.equal(areaOf('"9"', { safe: true }).exportable, 0);
   assert.equal(exported('id;lat;lon;ProducerCountry;Area\n1;1;2;ES;007,5', { cattle: true })[0].properties.Area, 7.5);
 });
@@ -617,8 +620,8 @@ test('CA18: CSV protegidos contra fórmulas, con registro de cambios e incidenci
 });
 
 test('CA19: dos ficheros con polígonos muy densos no se juntan en una parte que luego no se pueda revisar', () => {
-  const dense = (x) => polygon(comb(2800).map(([px, py]) => [px + x, py]));
-  const first = batch([dense(0), dense(1000000)]);
+  const dense = (x) => polygon(wide(2800).map(([px, py]) => [px + x, py]));
+  const first = batch([dense(0), dense(4000000)]);
   assert.equal(first.exportable, 2);
   const texts = output(first);
   assert.equal(texts.length, 2);
@@ -701,6 +704,7 @@ test('CA23: 10 000 puntos y un polígono simple de 10 000 vértices en menos de 
     ['puntos', manyPoints(10000), 10000],
     ['estrella', polygon(star(10000)), 1],
     ['peine', polygon(comb(2499)), 1],
+    ['peine ancho', polygon(wide(2499)), 1],
     // Girado 45°: casi todas las cajas de los lados se solapan.
     ['peine en diagonal', polygon(comb(2499).map(([x, y]) => [x - y, x + y])), 1],
   ]) {

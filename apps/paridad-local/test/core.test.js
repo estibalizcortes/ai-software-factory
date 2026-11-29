@@ -231,3 +231,9 @@ test('10 000 filas en menos de 2 s', () => {
   assert.equal(a.rowCount, 10000);
   assert.ok(performance.now() - t < 2000);
 });
+
+test('csvCell: millones de espacios no desbordan la pila y la fórmula se sigue neutralizando', () => {
+  const gap = ' '.repeat(10000000);
+  assert.ok(csvCell(`x,${gap}=1`).includes(`${gap}'=1`));
+  for (const space of ['\u00a0', '\v', '\u3000', '\ufeff', '" "']) assert.ok(csvCell(`a;${space}=1`).includes("'=1"), space);
+});

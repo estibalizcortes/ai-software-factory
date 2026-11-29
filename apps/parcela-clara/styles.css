@@ -38,9 +38,10 @@ textarea { font-size: .875rem; resize: vertical; }
 button { min-height: 2.75rem; padding: .5rem 1rem; border: 2px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
 button.secondary { background: var(--paper); color: var(--accent); }
 button[aria-disabled="true"] { border-color: var(--muted); color: var(--muted); cursor: default; }
-#errores:not(:empty) { border-left: .35rem solid var(--danger); background: #fdf0f0; padding: .5rem 1rem; }
+#errores:not(:empty), #fallo:not(:empty) { border-left: .35rem solid var(--danger); background: #fdf0f0; padding: .5rem 1rem; }
 .verdict { font-weight: 700; border-left: .35rem solid; padding: .6rem 1rem; margin: 1rem 0; }
 .verdict[data-level="error"] { color: var(--danger); background: #fdf0f0; }
+.verdict[data-level="aviso"] { color: var(--caution); background: #fff7e6; }
 .verdict[data-level="ok"] { color: var(--good); background: #eefaf1; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .75rem; margin: 0; }
 .stat { border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .9rem; min-width: 0; }

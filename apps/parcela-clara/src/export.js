@@ -5,13 +5,15 @@
 
   const MESSAGE_LINES = 200;
 
-  // Copiada de Paridad Local.
+  // De Paridad Local, con la expresión regular sin grupo repetido.
   function csvCell(value) {
     if (value === null || value === undefined) return '';
     if (typeof value === 'number') return Number.isFinite(value) ? String(Math.round(value * 100) / 100).replace('.', ',') : '';
     // Un texto que empiece así puede ejecutarse como fórmula; también tras un separador o un salto
     // de línea, porque quien abra el CSV puede elegir otro y partir la celda.
-    let text = value.replace(/(^|[,;\t\r\n])((?:(?![\t\r\n])[\s"])*)(?=[=+\-@])/g, "$1$2'");
+    // Una sola clase de caracteres (los de \s salvo tabulador y saltos, y las comillas): sin grupo
+    // repetido, que desbordaba la pila con millones de espacios.
+    let text = value.replace(/(^|[,;\t\r\n])([ "\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*)(?=[=+\-@])/g, "$1$2'");
     if (/^[\t\r\n]/.test(text)) text = `'${text}`;
     return /[";,\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
@@ -59,7 +61,9 @@
       if (notes.length > shown.length) lines.push(`- … y ${notes.length - shown.length} más que no caben en este mensaje (pídanos el informe completo).`);
     }
     if (file.error || file.counts.error) lines.push('', 'Le agradeceremos que corrija los errores y nos envíe de nuevo el fichero.');
-    else lines.push('', 'No hemos detectado errores en las comprobaciones de formato y geometría realizadas.');
+    else if (file.notes.some((n) => n.level === 'aviso' && !n.parcel)) {
+      lines.push('', 'No hemos detectado errores en lo revisado, pero puede haber contenido sin revisar o sin exportar: vea los avisos del fichero.');
+    } else lines.push('', 'No hemos detectado errores en las comprobaciones de formato y geometría realizadas.');
     lines.push('', 'Gracias.');
     return lines.join('\n');
   }

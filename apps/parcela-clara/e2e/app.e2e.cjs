@@ -59,7 +59,7 @@ const fits = async (page, what) => {
   await page.keyboard.press('Enter');
   await reviewed(page);
   assert.deepEqual(await summary(page), { Ficheros: 3, 'Parcelas leídas': 8, Exportables: 5, Excluidas: 3, Errores: 4, Avisos: (await summary(page)).Avisos, Cambios: (await summary(page)).Cambios });
-  assert.match(await text(page, '#excluidas'), /^3 parcelas quedan fuera del GeoJSON\.$/);
+  assert.match(await text(page, '#excluidas'), /^3 parcelas quedan fuera del GeoJSON\. Hay 2 avisos de fichero/);
   assert.equal(await page.locator('.file-report').count(), 3);
   assert.match(await text(page, '#informes'), /GeoJSON[\s\S]*CSV[\s\S]*KML/);
   assert.match(await text(page, '#informes'), /Parcela 3 \(«Lote inventado 3[\s\S]*se cruzan/);
@@ -181,6 +181,25 @@ const fits = async (page, what) => {
   assert.equal((await summary(page)).Ficheros, 2);
   assert.match(await text(page, '#informes'), /arrastrado-2\.geojson[\s\S]*idéntica/);
   ok('acepta varios ficheros arrastrados');
+
+  await upload(page, [kml(`<NetworkLink/><Placemark><name>B</name><polygon/></Placemark><Placemark>${data({ ProducerCountry: 'CO' })}${kmlPoint()}</Placemark>`), 'red.kml']);
+  assert.equal((await summary(page)).Excluidas, 0);
+  assert.equal(await page.locator('#excluidas').getAttribute('data-level'), 'aviso');
+  assert.match(await text(page, '#excluidas'), /2 avisos de fichero: puede haber contenido sin revisar/);
+  assert.match(await text(page, '#salida'), /25 000 000 bytes sumando todos sus ficheros, 1 000 productores por mercancía/);
+  ok('el resumen no sale en verde si hay contenido sin revisar');
+
+  await page.evaluate(() => { window.createURL = URL.createObjectURL; URL.createObjectURL = () => { throw new Error('sin memoria'); }; });
+  for (const id of ['#geojson', '#csv-incidencias', '#csv-cambios']) {
+    await page.click(id);
+    assert.match(await text(page, '#fallo[role="alert"]'), /No se ha podido generar la descarga «parcelas.*sin memoria/);
+  }
+  await page.getByRole('button', { name: 'Descargar mensaje: red.kml' }).click();
+  await page.locator('.file-report [role="status"]').filter({ hasText: 'No se ha podido generar la descarga' }).waitFor();
+  await page.evaluate(() => { URL.createObjectURL = window.createURL; });
+  await downloaded(page, page.locator('#csv-incidencias'));
+  assert.equal(await text(page, '#fallo'), '');
+  ok('un fallo de descarga se muestra y se anuncia');
 
   await upload(page, [collection(...Array.from({ length: 1001 }, (_, i) =>
     feature({ type: 'Point', coordinates: [i / 1000, 1] }, { ProducerCountry: 'CO', ProducerName: `Inventado ${i}` })))]);

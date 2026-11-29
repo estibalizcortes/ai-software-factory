@@ -13,8 +13,14 @@ deforestación ni legalidad y no envía nada a TRACES.
   <https://eudr.webcloud.ec.europa.eu/tracesnt/help/eudr-documentation/operator/geojson-description.html>
 - [V] Reglas de validación:
   <https://eudr.webcloud.ec.europa.eu/tracesnt/help/eudr-documentation/operator/validation-rules.html>
-- [L] Texto consolidado, art. 2(28) (definición de geolocalización):
-  <https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02023R1115-20241226>
+- [L] Texto consolidado a 26/12/2025, art. 2(28) (definición de geolocalización) y art. 38 (fechas):
+  <https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02023R1115-20251226>
+- [F] Preguntas frecuentes de la Comisión, 5.ª versión (no vinculantes):
+  <https://environment.ec.europa.eu/document/download/744919a7-8650-4850-89ad-a597268cd69e_en?filename=FAQ-UPDATE-5th-Iteration+FINAL.pdf>
+
+Fecha de aplicación según [L]: 30/12/2026 con carácter general (art. 38.2) y 30/06/2027 para
+personas físicas y micro o pequeñas empresas establecidas a 31/12/2024, salvo los productos
+ya cubiertos por el Reglamento (UE) 995/2010 (art. 38.3).
 
 ## Criterios de aceptación (definidos antes de programar)
 
@@ -31,8 +37,8 @@ deforestación ni legalidad y no envía nada a TRACES.
 
 | # | Criterio | Origen |
 |---|----------|--------|
-| CA5 | Orden longitud, latitud; WGS 84. Error si \|lon\| > 180, \|lat\| > 90, no es un número finito o usa notación exponencial. No se reproyecta. | [G] |
-| CA6 | Más de 6 decimales: se **truncan** (sin redondear) y se anota. Menos de 6: aviso (la definición legal pide al menos 6 y el sistema rellena con ceros). La altitud se descarta y se anota. | [V], [L]; truncar frente a redondear: decisión propia, [G] usa «rounding» en otro apartado |
+| CA5 | Orden longitud, latitud; WGS 84. Error si \|lon\| > 180, \|lat\| > 90, no es un número finito o usa notación exponencial. No se reproyecta. | [G]; rechazar la notación exponencial: decisión propia |
+| CA6 | Más de 6 decimales: se **truncan** (sin redondear) y se anota. Menos de 6: aviso (la definición legal pide al menos 6 y el sistema rellena con ceros). La altitud se descarta y se anota. | [V], [L], relleno con ceros en [F] 7.17; truncar frente a redondear: decisión propia, [G] usa «rounding» en otro apartado |
 | CA7 | Geometrías admitidas: `Point`, `MultiPoint` (2 o más posiciones; con menos, error), `Polygon`, `MultiPolygon` (con uno solo, aviso). `LineString`, `MultiLineString`, `GeometryCollection` y geometría ausente: error. | [G]; mínimos: decisión propia |
 | CA8 | Anillo: 4 posiciones o más, primera = última (tras truncar). Anillo abierto: error, salvo que el usuario active «correcciones seguras» (se cierra y se anota). | [G]; autocierre: decisión propia |
 | CA9 | Más de un anillo (huecos): error, con la indicación de partir la parcela. Nunca se borra un hueco. | [G] |
@@ -62,6 +68,20 @@ deforestación ni legalidad y no envía nada a TRACES.
 | CA23 | 10 000 puntos, y por separado un polígono simple de 10 000 vértices, se revisan en menos de 2 s. |
 | CA24 | Incluye un ejemplo con datos inventados cargable desde la interfaz. |
 
+## Criterios añadidos tras la revisión independiente (29/11/2026)
+
+| # | Criterio | Origen |
+|---|----------|--------|
+| CA25 | `MultiPolygon`: dos polígonos que se solapan, se contienen, son idénticos o comparten un tramo de lado son error; si solo se tocan en puntos, aviso. Sin cálculo suficiente, error. | Ninguna fuente consultada lo menciona; decisión propia (validez OGC) sobre «invalid geometry» de [V] |
+| CA26 | `MultiPoint` con posiciones iguales tras truncar: error. | [G] (error 7); decisión propia |
+| CA27 | CSV leído como Windows-1252: aviso siempre; con restos de UTF-8 mal leído, se rechaza. Con separador `,`, una celda de más es error aunque esté vacía. Se rechaza al superar el máximo de parcelas, antes de construirlas. | decisión propia |
+| CA28 | Cabeceras o propiedades con diacríticos («Área») se tratan como otra grafía (CA12). `null` en las cuatro propiedades equivale a ausente y se anota. | decisión propia |
+| CA29 | Los avisos repetidos de un fichero se agregan; el resumen no se presenta como correcto si hay contenido sin revisar; los números de vértice se refieren al fichero original; una descarga que falla se anuncia. | decisión propia |
+
+Los 25 000 000 bytes de CA17 son el límite **por declaración** (suma de sus ficheros) y los
+1 000 productores, por mercancía: las partes divididas por tamaño no caben juntas en una
+misma declaración.
+
 ## Fuera de alcance
 
 KMZ, Shapefile, reproyección desde UTM, solapes entre parcelas distintas, mapas,
@@ -70,6 +90,7 @@ deforestación, envío a TRACES o a su API, cuentas de usuario.
 
 ## Pendiente de verificar antes de vender
 
-Una carga real en el entorno de aceptación de TRACES; el texto consolidado vigente
-(la definición citada es la del consolidado de 26/12/2024); y las diferencias entre las
-versiones de la documentación de validación de producción y aceptación.
+Una carga real en el entorno de aceptación de TRACES, que debe confirmar en particular
+CA25, CA26, el tratamiento de `null` y el `MultiPolygon` de un solo polígono (hoy aviso);
+el consolidado de 18/09/2026, que no se pudo leer; y las diferencias entre las versiones de la
+documentación de validación de producción y aceptación.

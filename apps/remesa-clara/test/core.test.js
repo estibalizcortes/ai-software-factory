@@ -503,3 +503,9 @@ test('un fichero bancario completo y correcto sigue sin hallazgos', () => {
     assert.deepEqual(r.findings, [], version);
   }
 });
+
+test('csvCell: millones de espacios no desbordan la pila y la fórmula se sigue neutralizando', () => {
+  const gap = ' '.repeat(10000000);
+  assert.ok(csvCell(`x,${gap}=1`).includes(`${gap}'=1`));
+  for (const space of ['\u00a0', '\v', '\u3000', '\ufeff', '" "']) assert.ok(csvCell(`a;${space}=1`).includes("'=1"), space);
+});

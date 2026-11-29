@@ -4,6 +4,7 @@
   'use strict';
   const { parseXml } = typeof module !== 'undefined' ? require('./xml.js') : root.Parcela;
 
+  const MAX_PARCELS = 100000;
   const MAX_JSON_DEPTH = 64;
   const MAX_JSON_VALUES = 6000000;
   const MAX_CSV_ROWS = 1000001; // cabecera y un millón de vértices
@@ -261,7 +262,8 @@
     return entries.filter(([, value]) => value !== '');
   }
 
-  const squash = (key) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // Sin tildes, mayúsculas ni separadores: «Área» o «producer_name» son otra grafía de la misma propiedad.
+  const squash = (key) => key.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
   // En CSV y KML todo es texto: «Area» pasa a número solo si lo es sin ambigüedad.
   const typed = (entries, pattern) => entries.map(([key, value]) => [key,
     squash(key) === 'area' && pattern.test(value) ? new Num(value.replace(',', '.')) : value]);
@@ -296,17 +298,18 @@
     if (tree.name !== 'kml') reject('El fichero XML no es un KML (falta el elemento raíz <kml>).');
     const parcels = [];
     const notes = [];
-    const warn = (message) => notes.push({ level: 'aviso', message });
+    const found = new Map(); // aviso → veces: cientos de miles de elementos iguales no multiplican las notas
+    const warn = (message) => found.set(message, (found.get(message) || 0) + 1);
+    const empty = [];
     const stack = [{ node: tree, parent: '' }];
     while (stack.length) {
       const { node, parent } = stack.pop();
       if (node.name === 'Placemark') {
         const geometries = node.children.filter((c) => KML_GEOMETRY.includes(c.name));
         if (geometries.length) parcels.push(kmlPlacemark(node, geometries));
-        else {
-          const label = named(node, 'name')[0]?.text.trim() || node.attrs.id || 'sin nombre';
-          warn(`El <Placemark> «${clip(label)}» no tiene geometría: no es una parcela y no se exporta.`);
-        }
+        else empty.push(named(node, 'name')[0]?.text.trim() || node.attrs.id || 'sin nombre');
+      } else if (node.name.toLowerCase() === 'placemark') {
+        warn(`El elemento <${node.name}> no se reconoce (debe escribirse <Placemark>): no se exporta.`);
       } else if (node.name === 'NetworkLink') {
         warn('Hay un <NetworkLink>: su contenido externo no se carga ni se revisa. Pide ese fichero aparte.');
       } else if (['GroundOverlay', 'ScreenOverlay', 'PhotoOverlay'].includes(node.name)) {
@@ -317,6 +320,10 @@
         warn(`Hay un <${node.name}> que no cuelga directamente de un <Placemark>: no se exporta.`);
       }
       for (let i = node.children.length - 1; i >= 0; i--) stack.push({ node: node.children[i], parent: node.name });
+    }
+    for (const [message, times] of found) notes.push({ level: 'aviso', message: times > 1 ? `${message} (${times} veces)` : message });
+    if (empty.length) {
+      notes.push({ level: 'aviso', message: `${empty.length} <Placemark> sin geometría reconocida (no son parcelas y no se exportan): ${list(empty)}.` });
     }
     return { parcels, notes };
   }
@@ -394,7 +401,8 @@
   const NOT_CSV = 'No se reconoce el fichero: no es GeoJSON ni KML, y como CSV ';
 
   function readCsv(text) {
-    const records = parseDelimited(text, detectDelimiter(text));
+    const delimiter = detectDelimiter(text);
+    const records = parseDelimited(text, delimiter);
     if (!records.length) reject('El fichero está vacío.');
     const [header, ...body] = records;
     const columns = new Map(); // nombre canónico → índice
@@ -421,7 +429,7 @@
       const id = cell(record, columns.get('id'));
       const last = groups[groups.length - 1];
       if (id && last && last.id === id) last.rows.push(record);
-      else groups.push({ id, rows: [record] });
+      else if (groups.push({ id, rows: [record] }) > MAX_PARCELS) reject(`El CSV supera las ${MAX_PARCELS} parcelas: divídelo en varios ficheros.`);
     }
     const times = new Map();
     for (const { id } of groups) times.set(id, (times.get(id) || 0) + 1);
@@ -431,7 +439,9 @@
       const error = (message, line) => notes.push({ level: 'error', message, line });
       if (!id) error('Falta el «id».', rows[0].line);
       else if (times.get(id) > 1) error('El mismo «id» aparece en filas no consecutivas: agrupa sus vértices o usa un «id» distinto.', rows[0].line);
-      const bad = rows.find((r) => r.cells.length < width || r.cells.slice(width).some((c) => c.trim() !== ''));
+      // Con «,», una celda de más delata decimales con coma sin comillas, aunque las sobrantes estén vacías.
+      const extra = (r) => (delimiter === ',' ? r.cells.length > width : r.cells.slice(width).some((c) => c.trim() !== ''));
+      const bad = rows.find((r) => r.cells.length < width || extra(r));
       if (bad) error(`La fila tiene ${bad.cells.length} campos y la cabecera ${width} (¿comas decimales sin comillas?).`, bad.line);
       const changed = properties.filter(([, index]) => rows.some((r) => cell(r, index) !== cell(rows[0], index)));
       if (changed.length) {
@@ -465,12 +475,15 @@
       return reject(`El texto no es ${encoding.toUpperCase()} válido.`);
     }
   }
+  // UTF-8 leído como Windows-1252: «Ã±», «Ã‘», «Â°»… (los bytes 80–9F salen como controles o como signos).
+  const MOJIBAKE = /[ÂÃ][\u0080-¿€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/;
+  // Devuelve [texto, si se ha supuesto Windows-1252].
   function decodeCsv(bytes) {
-    if (isUtf16(bytes)) return decode(bytes, bytes[0] === 0xff ? 'utf-16le' : 'utf-16be');
+    if (isUtf16(bytes)) return [decode(bytes, bytes[0] === 0xff ? 'utf-16le' : 'utf-16be'), false];
     try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      return [new TextDecoder('utf-8', { fatal: true }).decode(bytes), false];
     } catch {
-      return new TextDecoder('windows-1252').decode(bytes); // Excel en español
+      return [new TextDecoder('windows-1252').decode(bytes), true]; // Excel en español
     }
   }
 
@@ -479,7 +492,7 @@
       reject('Es un KMZ u otro fichero comprimido (ZIP), que no se admite: descomprímelo y carga el .kml que contiene.');
     }
     let first;
-    if (isUtf16(bytes)) first = decodeCsv(bytes).trimStart()[0];
+    if (isUtf16(bytes)) first = decodeCsv(bytes)[0].trimStart()[0];
     else {
       let i = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
       while ([9, 10, 13, 32].includes(bytes[i])) i++;
@@ -491,12 +504,15 @@
       return { type: 'GeoJSON', ...readGeoJson(decode(bytes, 'utf-8')) };
     }
     if (first === '<') return { type: 'KML', ...readKml(decodeXml(bytes)) };
-    const text = decodeCsv(bytes);
+    const [text, assumed] = decodeCsv(bytes);
     if (text.includes('\0')) reject('El fichero es binario: solo se admiten GeoJSON, KML y CSV.');
-    return { type: 'CSV', ...readCsv(text) };
+    if (assumed && MOJIBAKE.test(text)) reject('El CSV mezcla codificaciones (parte en UTF-8 y parte no): guárdalo entero en UTF-8.');
+    const read = readCsv(text);
+    if (assumed) read.notes.push({ level: 'aviso', message: 'El CSV no es UTF-8: se ha leído como Windows-1252. Comprueba acentos y eñes.' });
+    return { type: 'CSV', ...read };
   }
 
-  const api = { Rejected, Num, readFile, parseJson, parseDelimited, detectDelimiter, squash, clip, list };
+  const api = { MAX_PARCELS, Rejected, Num, readFile, parseJson, parseDelimited, detectDelimiter, squash, clip, list };
   root.Parcela = Object.assign(root.Parcela || {}, api);
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

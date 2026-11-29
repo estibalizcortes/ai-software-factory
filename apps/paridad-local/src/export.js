@@ -7,7 +7,8 @@
     if (typeof value === 'number') return Number.isFinite(value) ? String(Math.round(value * 100) / 100).replace('.', ',') : '';
     // Un texto que empiece así puede ejecutarse como fórmula; también tras un separador o un salto
     // de línea, porque quien abra el CSV puede elegir otro y partir la celda.
-    let text = value.replace(/(^|[,;\t\r\n])((?:(?![\t\r\n])[\s"])*)(?=[=+\-@])/g, "$1$2'");
+    // Una sola clase (\s sin tabulador ni saltos, y comillas): un grupo repetido desborda la pila.
+    let text = value.replace(/(^|[,;\t\r\n])([ "\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*)(?=[=+\-@])/g, "$1$2'");
     if (/^[\t\r\n]/.test(text)) text = `'${text}`;
     return /[";,\t\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }

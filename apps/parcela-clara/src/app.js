@@ -65,7 +65,7 @@
       }
     });
     const save = el('button', { type: 'button', class: 'secondary', 'aria-label': `Descargar mensaje: ${name}` }, 'Descargar mensaje');
-    save.addEventListener('click', () => download(`mensaje-proveedor-${index + 1}.txt`, message, 'text/plain;charset=utf-8'));
+    save.addEventListener('click', () => download(`mensaje-proveedor-${index + 1}.txt`, () => message, 'text/plain;charset=utf-8', status));
     const ordered = ['error', 'aviso', 'cambio'].flatMap((level) => file.notes.filter((n) => n.level === level));
     return el('section', { class: 'card file-report' },
       el('h2', {}, name),
@@ -94,8 +94,10 @@
       ['Cambios', report.changes],
     ]));
     const unread = report.unreadable ? ` Además, ${plural(report.unreadable, 'fichero no se ha podido revisar', 'ficheros no se han podido revisar')}: sus parcelas no están en el recuento ni en el GeoJSON.` : '';
-    $('excluidas').textContent = `${plural(report.excluded, 'parcela queda', 'parcelas quedan')} fuera del GeoJSON.${unread}`;
-    $('excluidas').dataset.level = report.excluded || report.unreadable ? 'error' : 'ok';
+    const general = report.files.reduce((n, f) => n + (f.error ? 0 : f.notes.filter((note) => note.level === 'aviso' && !note.parcel).length), 0);
+    const unchecked = general ? ` Hay ${plural(general, 'aviso de fichero', 'avisos de fichero')}: puede haber contenido sin revisar o sin exportar.` : '';
+    $('excluidas').textContent = `${plural(report.excluded, 'parcela queda', 'parcelas quedan')} fuera del GeoJSON.${unread}${unchecked}`;
+    $('excluidas').dataset.level = report.excluded || report.unreadable ? 'error' : general ? 'aviso' : 'ok';
     parts = P.splitParts(report);
     $('salida').hidden = !parts.length;
     $('parte').replaceChildren(...parts.map((part, i) => el('option', { value: String(i) },
@@ -117,7 +119,7 @@
     report = null;
     parts = [];
     $('resultados').hidden = true;
-    for (const id of ['resumen', 'excluidas', 'parte', 'informes', 'errores', 'estado']) $(id).replaceChildren();
+    for (const id of ['resumen', 'excluidas', 'parte', 'fallo', 'informes', 'errores', 'estado']) $(id).replaceChildren();
     delete $('excluidas').dataset.level;
   }
 
@@ -168,10 +170,16 @@
     run();
   }
 
-  function download(name, content, type) {
-    const url = URL.createObjectURL(new Blob([content], { type }));
-    el('a', { href: url, download: name }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // «status»: región anunciada donde se explica un fallo al generar el fichero.
+  function download(name, build, type, status = $('fallo')) {
+    status.textContent = '';
+    try {
+      const url = URL.createObjectURL(new Blob([build()], { type }));
+      el('a', { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      status.textContent = `No se ha podido generar la descarga «${name}» (${error.message}).`;
+    }
   }
 
   $('ficheros').addEventListener('change', (event) => {
@@ -204,8 +212,8 @@
   });
   $('geojson').addEventListener('click', () => {
     const index = Number($('parte').value);
-    download(`parcelas-parte-${index + 1}-de-${parts.length}.geojson`, P.partText(parts[index]), 'application/geo+json');
+    download(`parcelas-parte-${index + 1}-de-${parts.length}.geojson`, () => P.partText(parts[index]), 'application/geo+json');
   });
-  $('csv-incidencias').addEventListener('click', () => download('parcelas-incidencias.csv', P.issuesCsv(report), 'text/csv;charset=utf-8'));
-  $('csv-cambios').addEventListener('click', () => download('parcelas-cambios.csv', P.changesCsv(report), 'text/csv;charset=utf-8'));
+  $('csv-incidencias').addEventListener('click', () => download('parcelas-incidencias.csv', () => P.issuesCsv(report), 'text/csv;charset=utf-8'));
+  $('csv-cambios').addEventListener('click', () => download('parcelas-cambios.csv', () => P.changesCsv(report), 'text/csv;charset=utf-8'));
 })();
