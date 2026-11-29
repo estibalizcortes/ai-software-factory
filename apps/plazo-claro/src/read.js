@@ -192,7 +192,7 @@
     const unknown = header.cells.map((c, i) => (known.includes(names[i]) ? null : c.trim() || `columna ${i + 1} sin nombre`)).filter(Boolean);
     if (unknown.length) notes.push(`Columnas desconocidas, no se usan: ${list(unknown)}.`);
     if (assumed) notes.push('No es UTF-8: se ha leído como Windows-1252. Comprueba acentos y eñes.');
-    const spread = body.filter((r) => r.multiline);
+    const spread = [header, ...body].filter((r) => r.multiline); // también la cabecera puede absorber filas
     if (spread.length) notes.push(`Filas que ocupan varias líneas por un campo entre comillas: ${spread.length} (la primera, en la línea ${spread[0].line}). Comprueba que unas comillas mal puestas no hayan absorbido filas.`);
 
     const valid = [];
@@ -207,7 +207,7 @@
       if (typeof row === 'string') rejected.push({ line, reason: row });
       else valid.push(row);
     }
-    return { kind, label: KINDS[kind].name, rows: body.length, valid, rejected, columns: [...columns.keys()], notes };
+    return { kind, label: KINDS[kind].name, rows: body.length, valid, rejected, columns: [...columns.keys()], notes, multiline: spread.length };
   }
 
   const api = { MAX_BYTES, MAX_ROWS, Rejected, parseDate, readCsv, clip };

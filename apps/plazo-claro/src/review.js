@@ -9,12 +9,11 @@
   const APPLIES = Date.UTC(2026, 11, 28) / 1000; // antes: diagnóstico previo
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const SECTORS = { basico: 'Servicio básico (no financiero)', financiero: 'Servicio financiero', otro: 'Otra empresa obligada' };
-  const INCONCLUSIVE = 'no concluyente (hay filas rechazadas)';
   const DISCLAIMER = 'No certifica el cumplimiento de la ley, no es la auditoría del artículo 22 ni sustituye a la revisión jurídica.';
   const BOUNDARY = 'La frontera del 28/12/2026 es un cálculo propio: doce meses desde la entrada en vigor (DT única.1 y DF 8.ª).';
   const CASE_NOTICES = [
-    'El art. 21.3 del TRLGDCU (DF 3.ª) fija quince días desde la presentación, sin decir «hábiles» en lo leído: su relación con el art. 17.1 debe verla un jurista. La app no lo aplica.',
-    'Art. 13.3: si la reclamación está incompleta, el plazo de resolución empieza con la subsanación; la app cuenta siempre desde «presentado».',
+    'El art. 21.3 del TRLGDCU (DF 3.ª) fija quince días desde la presentación «para dar respuesta a las reclamaciones», sin decir «hábiles» en lo leído: su relación con el art. 17.1 debe verla un jurista. La app no lo aplica.',
+    'Art. 13.3 (consulta, queja, reclamación o incidencia): si está incompleta, el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta». La app no aplica ninguna de las dos reglas: cuenta siempre desde «presentado».',
     'Interpretación propia: contar como naturales los cinco días del art. 17.3 (salvo que se elijan hábiles) y fijar el inicio del cómputo de los arts. 17.2 y 17.3 en «presentado».',
   ];
   const STATES = ['en plazo', 'fuera de plazo', 'vencido', 'pendiente', 'revisar'];
@@ -84,16 +83,16 @@
     return { L1, L2, L3, verdict };
   }
 
-  // CA24: con filas rechazadas, nada favorable se da por bueno.
-  function judge(waits, n, rejected) {
+  // CA24: con filas rechazadas o de varias líneas (motivo en «doubt»), nada favorable se da por bueno.
+  function judge(waits, n, doubt) {
     const result = readings(waits, n);
     let favourable = false;
     for (const key of ['L1', 'L2', 'L3']) {
       const { ok } = result[key];
       if (ok) favourable = true;
-      result[key].label = ok === null ? 'no evaluable' : !ok ? 'no cumple' : rejected ? 'no concluyente' : 'cumple';
+      result[key].label = ok === null ? 'no evaluable' : !ok ? 'no cumple' : doubt ? 'no concluyente' : 'cumple';
     }
-    if (favourable && rejected) result.verdict = INCONCLUSIVE;
+    if (favourable && doubt) result.verdict = `no concluyente (hay ${doubt})`;
     return result;
   }
 
@@ -174,17 +173,17 @@
       const missing = indicator.needs.filter((name) => !has(name));
       const reason = !file ? 'No evaluable: no se ha cargado un fichero de llamadas.'
         : missing.length ? `No evaluable: falta la columna ${missing.map((c) => `«${c}»`).join(' y ')}.` : null;
-      const rejected = file?.rejected.length || 0;
+      const doubt = [file?.rejected.length && 'filas rechazadas', file?.multiline && 'filas de varias líneas'].filter(Boolean).join(' y ');
       const periods = (reason ? [total] : all).map((period) => {
         const { n, excluded, waits } = period[indicator.key];
         const left = reason ? 0 : excluded;
         return {
           type: period.type, label: period.label, previous: previousLabel(period.early, period.calls),
           n: reason ? null : n, attended: reason ? null : waits.length, excluded: reason ? null : excluded,
-          ...judge(waits, reason ? 0 : n, rejected),
+          ...judge(waits, reason ? 0 : n, doubt),
           // CA25: veredicto sin excluir, y reserva (sin color de cumplimiento).
-          verdictAll: left ? judge(waits, n + left, rejected).verdict : null,
-          reserved: Boolean(rejected || left),
+          verdictAll: left ? judge(waits, n + left, doubt).verdict : null,
+          reserved: Boolean(doubt || left),
         };
       });
       return { ...indicator, reason, periods };
@@ -220,7 +219,7 @@
     for (const item of cases) {
       const { line, key, type, presented } = item;
       const add = (article, status, detail) => findings.push({ source: 'cases', line, id: key, article, status, detail, previous: presented.t < APPLIES });
-      if (!key) add('11.1', 'revisar', 'Sin clave identificativa. Excepciones que la app no comprueba: en consultas solo se exige si requieren acciones posteriores o no se contestan en la propia comunicación; en tracto sucesivo cabe identificar por usuario.');
+      if (!key) add('11.1', 'revisar', 'Sin clave identificativa. Sobre las consultas, el art. 11.1 dice: «...únicamente será preceptiva en el supuesto de que las mismas requieran de acciones posteriores o se encuentren en el supuesto primero del artículo 12, no puedan ser contestadas durante el transcurso de la propia comunicación». La app no lo comprueba. En tracto sucesivo cabe identificar por usuario.');
       else if (keys.get(key) > 1) add('comprobación propia', 'revisar', `Comprobación propia, no de la ley: clave repetida en ${keys.get(key)} casos.`);
       for (const rule of rules) {
         if (rule.reason || (rule.type && rule.type !== type)) continue;
@@ -272,6 +271,8 @@
       cases: { rules: fromCases.rules, previous: fromCases.previous },
       afterCut: { calls: fromCalls.afterCut, cases: fromCases.afterCut },
       rejected: { calls: calls?.rejected.length || 0, cases: cases?.rejected.length || 0 },
+      multiline: calls?.multiline || 0,
+      fileNotes: [calls, cases].flatMap((f) => (f?.notes || []).map((note) => `${f.name || f.label}: ${note}`)),
       findings,
     };
   }
@@ -292,8 +293,8 @@
 
   function sectorNotices(sector) {
     return [
-      'La ley es supletoria de la normativa general de consumo y de la sectorial, que se aplican con preferencia (art. 2.4).',
-      'En comunicaciones electrónicas rige la normativa sectorial (art. 2.6).',
+      'La ley es supletoria de la normativa general de consumo y de la sectorial; solo se declara preferente la sectorial (art. 2.4).',
+      'En comunicaciones electrónicas rige la normativa sectorial y esta ley se aplica como supletoria (art. 2.6).',
       'Puede haber plazos sectoriales distintos de los que aquí se aplican (el art. 17.1 los reserva): compruébalo para tu actividad.',
       ...(sector === 'financiero' ? [
         'Servicio financiero (art. 2.5): la ley es supletoria y quedan excluidos los arts. 13.8, 18, 19, 21, 22 y 23 (no el 17). Lee estas cifras con esa reserva.',

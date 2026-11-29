@@ -20,14 +20,15 @@ revisor independiente. **No es un cotejo humano ni jurídico** del texto íntegr
 | DT única.1 y DF 8.ª | Adaptación en doce meses desde la entrada en vigor, el día siguiente a la publicación (27/12/2025): hasta el 28/12/2026 |
 | 2.1 | Servicios básicos de interés general; la letra e) incluye los servicios financieros |
 | 2.2 | Además, empresas cuyos bienes o servicios se destinen principalmente a consumidores que, de forma individual o en grupo, en el ejercicio económico anterior tuvieran 250 trabajadores o más, más de 50 M€ de volumen o más de 43 M€ de balance. La DT única.2 aplaza la aplicación a ciertas entidades sin ánimo de lucro |
-| 2.4 y 2.6 | La ley es supletoria de la normativa general de consumo y de la sectorial, de aplicación preferente; en comunicaciones electrónicas rige la normativa sectorial |
+| 2.4 y 2.6 | La ley es supletoria de la normativa general de consumo y de la sectorial; solo se declara preferente la sectorial. En comunicaciones electrónicas rige la normativa sectorial y esta ley se aplica como supletoria |
 | 2.5 | En el sector financiero la ley es supletoria y excluye los arts. 13.8, 18, 19, 21, 22 y 23 (no el 17) |
+| 2.7 | Alcanza a la Administración General del Estado, sus organismos y empresas dependientes |
 | 8.2 | «el 95 % de las solicitudes de atención personalizadas sean atendidas, de media, en un plazo inferior a tres minutos desde que la clientela efectúe la solicitud» |
 | 8.4 | «Las empresas no podrán cortar una comunicación con el cliente por razón de tiempo de espera elevado» |
 | 10.3 | «el 95 % de las llamadas recibidas sean atendidas, de media, en un plazo inferior a tres minutos»; no es atención efectiva la que no permita exponer el motivo y solicitar un operador |
-| 11.1 | Clave identificativa; en consultas, solo si requieren acciones posteriores o no se contestan en la propia comunicación; en tracto sucesivo cabe como alternativa identificar por usuario. No se leyó nada sobre claves repetidas |
-| 13.3 | Reclamación incompleta: el plazo de resolución empieza con la subsanación |
-| DF 2.ª y 3.ª | Plazos propios en servicios financieros (Ley 44/2002, art. 29.5.b: un mes; servicios de pago, art. 69 del RDL 19/2018) y en consumo (art. 21.3 del TRLGDCU: quince días desde la presentación) |
+| 11.1 | Clave identificativa; sobre las consultas: «...únicamente será preceptiva en el supuesto de que las mismas requieran de acciones posteriores o se encuentren en el supuesto primero del artículo 12, no puedan ser contestadas durante el transcurso de la propia comunicación»; en tracto sucesivo cabe como alternativa identificar por usuario. No se leyó nada sobre claves repetidas |
+| 13.3 | Consulta, queja, reclamación o incidencia incompleta: el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta» |
+| DF 2.ª y 3.ª | Plazos propios en servicios financieros (Ley 44/2002, art. 29.5.b: un mes; servicios de pago, art. 69 del RDL 19/2018) y en consumo (art. 21.3 del TRLGDCU: quince días desde la presentación «para dar respuesta a las reclamaciones») |
 | 17.1 | Resolución en quince días hábiles como máximo, salvo plazo sectorial distinto |
 | 17.2 | Incidencias de continuidad en contratos de tracto sucesivo de servicios básicos: respuesta en dos horas |
 | 17.3 | Facturación o cobros indebidos: respuesta en cinco días |
@@ -92,8 +93,8 @@ Otras decisiones:
 
 | # | Criterio |
 |---|----------|
-| CA23 | Avisos visibles en pantalla, informe impreso y CSV: la ley es supletoria de la normativa general de consumo y sectorial (2.4) y en comunicaciones electrónicas rige la sectorial (2.6), en cualquier sector; en financiero, además, 2.5 y los plazos de la DF 2.ª. En los plazos: el art. 21.3 del TRLGDCU (DF 3.ª), la subsanación del art. 13.3 (la app cuenta siempre desde `presentado`) y que «naturales» y el inicio del cómputo en 17.2 y 17.3 son interpretación propia. Sin certificar cumplimiento, también en los CSV, que incluyen el sector. |
-| CA24 | Con alguna fila de llamadas rechazada, ningún resultado con alguna lectura favorable se da como veredicto: es «no concluyente (hay filas rechazadas)», en pantalla, impresión y CSV, sin color de cumplimiento. Esto sustituye lo que CA4-CA11 dirían para ese fichero. |
+| CA23 | Avisos visibles en pantalla, informe impreso y CSV: la ley es supletoria de la normativa general de consumo y sectorial, y solo se declara preferente la sectorial (2.4); en comunicaciones electrónicas rige la sectorial y esta ley es supletoria (2.6), en cualquier sector; en financiero, además, 2.5 y los plazos de la DF 2.ª. En los plazos: el art. 21.3 del TRLGDCU (DF 3.ª), la subsanación del art. 13.3 (la app cuenta siempre desde `presentado`) y que «naturales» y el inicio del cómputo en 17.2 y 17.3 son interpretación propia. Sin certificar cumplimiento, también en los CSV, que incluyen el sector. |
+| CA24 | Con alguna fila de llamadas rechazada, ningún resultado con alguna lectura favorable se da como veredicto: es «no concluyente (hay filas rechazadas)», en pantalla, impresión y CSV, sin color de cumplimiento. Esto sustituye lo que CA4-CA11 dirían para ese fichero. Cualquier fila del fichero de llamadas que ocupe varias líneas (campo entrecomillado, también en la cabecera) es la misma reserva, con su motivo: «no concluyente (hay filas de varias líneas)». El CSV de indicadores incluye las notas de los ficheros. |
 | CA25 | Con la exclusión de abandonos activa y alguno excluido, se muestra también el veredicto sin excluir y no se usa color de cumplimiento. Una llamada con `agente_conectado` nunca se excluye como abandono. |
 | CA26 | El informe impreso lista todos los festivos aplicados. El campo de fecha de corte muestra siempre la fecha usada. El aviso de sector y los errores de recálculo se anuncian. |
 

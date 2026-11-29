@@ -15,6 +15,7 @@ Según esa lectura (la aplicación no decide si una empresa está obligada):
 - Además, empresas cuyos bienes o servicios estén destinados principalmente a consumidores y que, de forma
   individual o en grupo, en el ejercicio económico anterior tuvieran 250 trabajadores o más, más de 50 M€ de
   volumen o más de 43 M€ de balance (art. 2.2).
+- El art. 2.7 alcanza a la Administración General del Estado, sus organismos y empresas dependientes.
 - La disposición transitoria única.2 aplaza la aplicación a ciertas entidades sin ánimo de lucro.
 
 La frontera del 28/12/2026 es un cálculo propio: doce meses desde la entrada en vigor (DT única.1 y DF 8.ª).
@@ -26,7 +27,7 @@ servidor ni conexión.
 ## Uso
 1. Pulsa **Probar con ejemplo inventado** o elige (o arrastra) un CSV de llamadas, uno de casos o ambos.
 2. Ajusta las opciones: sector (servicio básico no financiero, por defecto; servicio financiero u otra
-   empresa obligada), fecha de corte (por defecto, hoy; si se vacía, vuelve a hoy),
+   empresa obligada), fecha de corte (por defecto, hoy; vacía o incompleta, no se muestran cifras),
    festivos, exclusión de abandonos y cómputo de los cinco días de facturación. Cada cambio recalcula.
 3. Revisa los avisos, las filas rechazadas, los indicadores, los plazos y los hallazgos.
 4. Imprime el informe o descarga los CSV de indicadores y de hallazgos (este incluye todas las filas
@@ -71,8 +72,8 @@ Criterios completos en la [especificación](docs/SPEC.md).
   no de la ley.
 - **Art. 17.1 a 17.3** (plazos). El 17.2 se evalúa en servicios básicos, incluidos los financieros (estos, con
   la reserva de supletoriedad del art. 2.5), y no en otra empresa obligada.
-- Con **filas de llamadas rechazadas**, ningún resultado con alguna lectura favorable se da como veredicto:
-  «no concluyente (hay filas rechazadas)».
+- Con **filas de llamadas rechazadas** o **de varias líneas** en ese fichero, ningún resultado con alguna
+  lectura favorable se da como veredicto: «no concluyente», con su motivo.
 - Con **abandonos excluidos**, se muestra también el veredicto sin excluir.
 
 Decisiones donde la especificación no llegaba, siempre sin dar nada por bueno ante la duda:
@@ -95,15 +96,17 @@ Decisiones donde la especificación no llegaba, siempre sin dar nada por bueno a
   o rechazarse por parecer anterior a su origen.
 - Los festivos los escribe el usuario; sin ellos solo se excluyen sábados y domingos.
 - Un campo entre comillas con saltos de línea es CSV válido: unas comillas mal puestas pueden **absorber
-  filas** dentro de un campo sin que se rechacen. Se avisa de las filas que ocupan varias líneas; revísalas.
+  filas** dentro de un campo sin que se rechacen. Se avisa de las filas que ocupan varias líneas y, en
+  llamadas, el resultado favorable queda «no concluyente»; revísalas.
 - Un texto que parezca una fórmula se exporta con un apóstrofo delante. En una hoja de cálculo, un
   identificador formado solo por cifras puede mostrarse redondeado: importa la columna como texto.
 
 ## Qué NO hace
 - No aplica los plazos propios de servicios financieros (DF 2.ª: Ley 44/2002, art. 29.5.b, un mes desde la
-  presentación; servicios de pago, art. 69 del RDL 19/2018) ni el de quince días desde la presentación del
-  art. 21.3 del TRLGDCU (DF 3.ª), cuya relación con el 17.1 debe ver un jurista.
-- No conoce la subsanación de reclamaciones incompletas (art. 13.3): cuenta siempre desde `presentado`.
+  presentación; servicios de pago, art. 69 del RDL 19/2018) ni los quince días «para dar respuesta a las
+  reclamaciones» del art. 21.3 del TRLGDCU (DF 3.ª), cuya relación con el 17.1 debe ver un jurista.
+- No aplica el art. 13.3 (consulta, queja, reclamación o incidencia incompleta: el plazo empieza con la
+  subsanación y, sin ella, «se considerará resuelta»): cuenta siempre desde `presentado`.
   El inicio del cómputo en 17.2 y 17.3 y los días «naturales» son interpretación propia.
 - No comprueba que el contrato sea de tracto sucesivo ni que la respuesta del 17.2 informe de las causas
   conocidas y del plazo estimado de restablecimiento, ni las excepciones del art. 11.1.

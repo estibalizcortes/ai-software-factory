@@ -7,7 +7,8 @@ publica todavía.** Consultas del investigador: 29/11/2026.
 - Empresas obligadas por la Ley 10/2025: servicios básicos (incluidos los financieros) y, además, empresas
   cuyos bienes o servicios estén destinados principalmente a consumidores y que, de forma individual o en
   grupo, en el ejercicio económico anterior tuvieran 250 trabajadores o más, más de 50 M€ de volumen o más de
-  43 M€ de balance. La DT única.2 aplaza la aplicación a ciertas entidades sin ánimo de lucro. (Lectura
+  43 M€ de balance. El art. 2.7 alcanza además a la Administración General del Estado, sus organismos y
+  empresas dependientes. La DT única.2 aplaza la aplicación a ciertas entidades sin ánimo de lucro. (Lectura
   automatizada repetida por un revisor independiente, sin cotejo humano ni jurídico; ver [SPEC](SPEC.md).)
 - Consultoras que les preparan la adaptación. **Hipótesis:** son el comprador más accesible.
 

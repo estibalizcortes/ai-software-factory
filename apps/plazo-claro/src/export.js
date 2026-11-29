@@ -27,6 +27,7 @@
     BOUNDARY,
     ...(result.cases.previous ? [`Plazos de casos: ${result.cases.previous} (anteriores al 28/12/2026).`] : []),
     ...[result.cut, ...result.cases.rules].filter((r) => r.reason).map((r) => `Art. ${r.article || '8.4'}. ${r.reason}`),
+    ...result.fileNotes,
   ];
 
   const indicatorsCsv = (result) => toCsv([
@@ -43,12 +44,11 @@
 
   // Lleva todos los hallazgos y todas las filas rechazadas, más lo que no se ha podido evaluar.
   function findingsCsv(result, files) {
-    const fileNotes = Object.values(files).flatMap((file) => (file?.notes || []).map((note) => `${file.name}: ${note}`));
     return toCsv([
       ['Tipo', 'Fichero', 'Línea', 'Identificador o clave', 'Artículo', 'Estado', 'Detalle', 'Periodo'],
       ...result.findings.map((f) => ['Hallazgo', files[f.source].name, f.line, f.id, f.article, f.status, f.detail, f.previous ? 'diagnóstico previo' : '']),
       ...['calls', 'cases'].flatMap((kind) => (files[kind]?.rejected || []).map((r) => ['Fila rechazada', files[kind].name, r.line, '', '', 'rechazada', r.reason, ''])),
-      ...[...notes(result), ...fileNotes].map((note) => ['Nota', '', '', '', '', '', note, '']),
+      ...notes(result).map((note) => ['Nota', '', '', '', '', '', note, '']),
     ]);
   }
 

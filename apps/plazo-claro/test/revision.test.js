@@ -36,7 +36,9 @@ test('CA13 (A1): clave vacía o repetida es «revisar»; la repetida, comprobaci
   const r = analyze({ cases: read(cases([['', at, 'general', '', at], ['K', at, 'general', '', at], ['K', at, 'general', '', at]])) });
   assert.deepEqual(r.findings.map((f) => [f.line, f.article, f.status]),
     [[2, '11.1', 'revisar'], [3, 'comprobación propia', 'revisar'], [4, 'comprobación propia', 'revisar']]);
-  assert.match(r.findings[0].detail, /consultas.*acciones posteriores.*propia comunicación.*tracto sucesivo.*usuario/);
+  // Frase literal del art. 11.1, sin resumirla.
+  assert.ok(r.findings[0].detail.includes('«...únicamente será preceptiva en el supuesto de que las mismas requieran de acciones posteriores o se encuentren en el supuesto primero del artículo 12, no puedan ser contestadas durante el transcurso de la propia comunicación»'));
+  assert.match(r.findings[0].detail, /consultas.*tracto sucesivo.*usuario/);
   assert.match(r.findings[1].detail, /comprobación propia, no de la ley/i);
 });
 
@@ -107,4 +109,34 @@ test('bajo 7: un campo entrecomillado con saltos de línea se avisa', () => {
   assert.equal(file.rows, 2);
   assert.match(file.notes.join(' '), /varias líneas.*línea 2.*absorbido/);
   assert.doesNotMatch(read(calls([{ att: 1 }])).notes.join(' '), /varias líneas/);
+});
+
+test('N3: redacción de los arts. 2.4, 2.6, 13.3 y 21.3', () => {
+  const notices = P.sectorNotices('basico').join('\n');
+  assert.match(notices, /supletoria de la normativa general de consumo y de la sectorial; solo se declara preferente la sectorial \(art\. 2\.4\)/);
+  assert.match(notices, /comunicaciones electrónicas rige la normativa sectorial y esta ley se aplica como supletoria \(art\. 2\.6\)/);
+  assert.doesNotMatch(notices, /se aplican con preferencia/);
+  const deadlines = P.CASE_NOTICES.join('\n');
+  assert.match(deadlines, /quince días desde la presentación «para dar respuesta a las reclamaciones»/);
+  assert.match(deadlines, /13\.3.*consulta, queja, reclamación o incidencia.*sin subsanación, «se considerará resuelta»/);
+});
+
+test('N4 (CA24): una fila multilínea en las llamadas, también la cabecera, deja el resultado no concluyente', () => {
+  const absorbed = csv(['id', 'inicio', 'atencion_efectiva', 'nota'],
+    [['A', '2027-01-04 10:00:00', '2027-01-04 10:00:01', '"x\nB;2027-01-04 10:00:00;;y"']]);
+  const header = 'id;inicio;atencion_efectiva;"nota\nB;2027-01-04 10:00:00;;y"\nA;2027-01-04 10:00:00;2027-01-04 10:00:01;z\n';
+  for (const text of [absorbed, header]) {
+    const r = analyze({ calls: { ...read(text), name: 'l.csv' } });
+    const p = total(r, 'I1');
+    assert.deepEqual([p.verdict, p.L1.label, p.reserved], ['no concluyente (hay filas de varias líneas)', 'no concluyente', true]);
+    const exported = P.indicatorsCsv(r);
+    assert.match(exported, /no concluyente \(hay filas de varias líneas\)/);
+    assert.match(exported, /Nota;"?l\.csv: Filas que ocupan varias líneas/);
+  }
+  const both = analyze({ calls: read(`${absorbed}MAL;ayer;;\n`) });
+  assert.equal(total(both, 'I1').verdict, 'no concluyente (hay filas rechazadas y filas de varias líneas)');
+  // Las notas de fichero viajan en el CSV de indicadores; las multilínea de casos no afectan a las llamadas.
+  const other = analyze({ calls: { ...read(calls([{ att: 1 }])), name: 'l.csv' }, cases: { ...read('clave;presentado;tipo;x\nK;2027-01-04 10:00;general;"a\nb"\n'), name: 'c.csv' } });
+  assert.equal(total(other, 'I1').verdict, 'cumple en las tres');
+  assert.match(P.indicatorsCsv(other), /Nota;"?c\.csv: Columnas desconocidas/);
 });

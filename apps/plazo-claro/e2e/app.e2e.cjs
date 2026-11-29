@@ -137,10 +137,24 @@ const totalRow = (page, key) => page.getByRole('table', { name: `Indicador ${key
   await page.fill('#festivos', 'mañana');
   await page.locator('#festivos').blur();
   assert.match(await text(page, '#aviso-opciones'), /Festivos no reconocidos.*«mañana»/);
-  await page.fill('#corte', ''); // «fill» ya lanza «change», como la elección de una persona
-  const now = await page.evaluate(() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
-  assert.equal(await page.locator('#corte').inputValue(), now);
-  assert.match(await text(page, '#estado'), /se usa hoy/);
+  // Fecha vacía o incompleta (valor «»): no se escribe en el campo, no hay cifras y se pide.
+  await page.fill('#corte', '');
+  const asksDate = async () => {
+    assert.equal(await page.locator('#corte').inputValue(), '');
+    assert.equal(await page.locator('#resultados').isVisible(), false);
+    assert.match(await text(page, '#aviso-opciones[role="alert"]'), /Falta la fecha de corte o está incompleta/);
+    assert.equal(await text(page, '#estado'), '');
+  };
+  await asksDate();
+  await page.selectOption('#sector', 'basico'); // otro cambio no tapa la petición
+  await asksDate();
+  await page.selectOption('#sector', 'financiero');
+  await page.fill('#corte', '2027-03-01');
+  assert.equal(await page.locator('#resultados').isVisible(), true);
+  assert.doesNotMatch(await text(page, '#aviso-opciones'), /fecha de corte/);
+  // Basta con «input»: no quedan cifras mientras se edita.
+  await page.locator('#corte').evaluate((n) => { n.value = ''; n.dispatchEvent(new Event('input', { bubbles: true })); });
+  await asksDate();
   // Un recálculo que falla se anuncia y no deja el mensaje anterior ni cifras.
   await page.fill('#corte', '1999-01-01');
   await page.locator('#corte').dispatchEvent('change');

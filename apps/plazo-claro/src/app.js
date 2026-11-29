@@ -24,7 +24,7 @@
   const reference = (article) => (/^\d/.test(article) ? `art. ${article}` : article);
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const warn = (message) => el('p', { class: 'warning' }, message);
-  // «doubt»: un resultado con reservas (filas rechazadas o abandonos excluidos) no se pinta en verde.
+  // «doubt»: un resultado con reservas (filas rechazadas o multilínea, o abandonos excluidos) no se pinta en verde.
   const badge = (text, doubt = false) => el('span', {
     class: `badge ${/^(no cumple|fuera|vencido)/.test(text) ? 'bad' : /^cumple/.test(text) && !doubt ? 'good' : 'doubt'}`,
   }, text);
@@ -74,6 +74,8 @@
       el('h3', {}, `${indicator.key} · ${indicator.title} (art. ${indicator.article})`),
       indicator.reason ? warn(indicator.reason) : null,
       rejectedWarning('calls'),
+      result.multiline
+        ? warn(`Atención: hay filas del fichero de llamadas que ocupan varias líneas (${result.multiline}) y pueden haber absorbido llamadas.`) : null,
       result.incoherent
         ? warn(`${count(result.incoherent, 'llamada tiene', 'llamadas tienen')} marcas posteriores a su fin: esas atenciones o conexiones no se cuentan. Están en «Hallazgos».`) : null,
       table(`Indicador ${indicator.key} por mes, año y total`,
@@ -146,10 +148,8 @@
       el('dd', {}, ...(full[i][1] === short ? [short] : [el('span', { class: 'no-print' }, short), el('span', { class: 'print-only' }, full[i][1])]))))));
   }
 
-  // Recalcula todo con los ficheros cargados y las opciones actuales. Devuelve si faltaba la fecha de corte.
+  // Recalcula todo con los ficheros cargados y las opciones actuales.
   function recompute() {
-    const blank = !$('corte').value;
-    if (blank) $('corte').value = today(); // el campo muestra siempre la fecha usada
     const chosen = options();
     const { invalid } = P.parseHolidays(chosen.holidays);
     $('aviso-opciones').replaceChildren(...(invalid.length
@@ -162,7 +162,9 @@
     }
     result = null;
     $('resultados').hidden = true;
-    if (loading || (!files.calls && !files.cases)) return blank;
+    // No se escribe en el campo mientras se edita (se perdería lo tecleado): sin fecha, se pide.
+    if (!chosen.cutoff) $('aviso-opciones').append(el('p', {}, 'Falta la fecha de corte o está incompleta: indícala. Mientras tanto no se muestran cifras.'));
+    if (!chosen.cutoff || loading || (!files.calls && !files.cases)) return;
     try {
       result = P.analyze(files, chosen);
       renderSummary();
@@ -176,7 +178,6 @@
       result = null;
       $('aviso-opciones').append(el('p', {}, `No se ha podido recalcular: ${error.message}`));
     }
-    return blank;
   }
 
   function clear() {
@@ -263,16 +264,16 @@
     add([['llamadas', sample.calls], ['casos', sample.cases]]
       .map(([name, text]) => ({ ...P.readCsv(new TextEncoder().encode(text)), name: `${name}-ejemplo-inventado.csv` })));
   });
-  for (const id of ['sector', 'corte', 'festivos', 'abandonos', 'habiles']) {
-    $(id).addEventListener('change', () => {
-      const blank = recompute();
-      if (loading) return;
-      const note = blank ? `La fecha de corte estaba vacía o incompleta: se usa hoy, ${spanish(today())}.` : '';
-      if (files.calls || files.cases) {
-        $('estado').textContent = result ? `Recalculado con las nuevas opciones. ${note}`.trim() : 'No se ha podido recalcular: no se muestran cifras.';
-      } else if (note) $('estado').textContent = note;
-    });
+  function optionChanged() {
+    recompute();
+    if (loading || (!files.calls && !files.cases)) return;
+    // Sin fecha, la petición ya se anuncia en su aviso: el estado no la pisa.
+    const failed = $('corte').value ? 'No se ha podido recalcular: no se muestran cifras.' : '';
+    $('estado').textContent = result ? 'Recalculado con las nuevas opciones.' : failed;
   }
+  for (const id of ['sector', 'corte', 'festivos', 'abandonos', 'habiles']) $(id).addEventListener('change', optionChanged);
+  // Al vaciarse la fecha no esperan a «change» las cifras anteriores.
+  $('corte').addEventListener('input', () => { if (!$('corte').value) optionChanged(); });
   $('borrar').addEventListener('click', () => {
     loadId++;
     clear();
