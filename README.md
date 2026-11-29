@@ -7,6 +7,7 @@ Fábrica de software autónoma. © 2026 estibalizcortes — [todos los derechos 
 |---|---|
 | [Paridad Local](apps/paridad-local/) | Registro retributivo e indicadores de brecha de género, calculados en el navegador |
 | [Remesa Clara](apps/remesa-clara/) | Revisión de ficheros SEPA (pain.001 / pain.008) sin que salgan del equipo |
+| [Parcela Clara](apps/parcela-clara/) | Revisión por lotes de geolocalizaciones de parcelas (EUDR) y GeoJSON de salida, sin que salgan del equipo |
 
 ## Memoria de la fábrica
 [Estado](factory/STATE.md) · [Cartera](factory/PORTFOLIO.md) · [Decisiones](factory/DECISIONS.md) · [Pendiente](factory/BACKLOG.md) · [Bloqueos](factory/BLOCKERS.md) · [Registro](factory/RUNLOG.md) · [Sistema de trabajo](factory/SYSTEM.md)

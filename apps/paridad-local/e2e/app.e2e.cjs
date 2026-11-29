@@ -261,9 +261,13 @@ async function downloaded(page, selector) {
   assert.deepEqual(problems, []);
   ok('sin peticiones de red ni errores de consola en todo el recorrido');
 
-  const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => 'enviado', () => 'bloqueado'));
-  assert.equal(blocked, 'bloqueado');
-  assert.ok(problems.some((p) => p.includes('Content Security Policy')));
+  // El evento es igual en los tres motores (el texto de la consola, no) y prueba que bloquea la CSP.
+  const blocked = await page.evaluate(() => new Promise((resolve) => {
+    let directive = 'sin evento de la CSP';
+    document.addEventListener('securitypolicyviolation', (e) => { directive = e.violatedDirective; }, { once: true });
+    fetch('https://example.com/').then(() => resolve('enviado'), () => setTimeout(() => resolve(directive), 200));
+  }));
+  assert.equal(blocked, 'connect-src');
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
   ok('la CSP bloquea cualquier envío y no se guarda nada en el navegador');
 

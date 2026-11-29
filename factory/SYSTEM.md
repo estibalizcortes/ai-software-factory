@@ -6,7 +6,7 @@ La autorización y las fronteras están en la instrucción de la tarea programad
 1. Clonar en un directorio nuevo y leer `factory/` (la memoria es este repositorio).
 2. Tomar `factory/lock.json` (si `heartbeat_at` tiene < 90 min, salir sin escribir).
 3. Reparar lo roto → terminar lo empezado → mejorar → empezar algo nuevo.
-4. Criterios de aceptación (`docs/SPEC.md`) antes de programar.
+4. Criterios de aceptación (`docs/SPEC.md`) antes de programar y subidos antes que el código.
 5. Verificar con pruebas reales; revisa alguien que no escribió el código.
 6. Punto de control: `RUN_ID=<uuid> factory/checkpoint.sh "mensaje"` (comprueba el bloqueo, busca secretos, renueva heartbeat, hace push y verifica).
 7. Cerrar: actualizar memoria y `checkpoint.sh "mensaje" --release`.
@@ -24,3 +24,7 @@ Los pies de commit se pasan en `COMMIT_TRAILER`. El script no sustituye a la rev
 - 28/11/2026: el reparto «un subagente programa su carpeta, otro revisa, el director integra» funcionó; los revisores hallaron defectos graves que las pruebas propias no veían. Mantenerlo siempre.
 - 28/11/2026: `checkpoint.test.sh` comprueba el control de secretos; ejecutarlo si se toca `checkpoint.sh`.
 - Lectura de normas: pedir al subagente web que lea el PDF por tramos (offset) y distinga texto literal de resumen.
+- 29/11/2026: cada programador en un worktree propio; así `checkpoint.sh` (usa `git add -A`) no recoge trabajo a medias.
+- 29/11/2026: devolver los arreglos al mismo revisor encontró una regresión que las pruebas no veían.
+- 29/11/2026: en cada encargo a un subagente, prohibir expresamente las herramientas de memoria y los conectores.
+- 29/11/2026: en una ejecución anterior el bloqueo quedó sin liberar: subir trabajo a medias como «pendiente de revisión» permitió retomarlo.
