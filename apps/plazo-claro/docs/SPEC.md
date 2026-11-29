@@ -27,8 +27,8 @@ revisor independiente. **No es un cotejo humano ni jurídico** del texto íntegr
 | 8.4 | «Las empresas no podrán cortar una comunicación con el cliente por razón de tiempo de espera elevado» |
 | 10.3 | «el 95 % de las llamadas recibidas sean atendidas, de media, en un plazo inferior a tres minutos»; no es atención efectiva la que no permita exponer el motivo y solicitar un operador |
 | 11.1 | Clave identificativa; sobre las consultas: «...únicamente será preceptiva en el supuesto de que las mismas requieran de acciones posteriores o se encuentren en el supuesto primero del artículo 12, no puedan ser contestadas durante el transcurso de la propia comunicación»; en tracto sucesivo cabe como alternativa identificar por usuario. No se leyó nada sobre claves repetidas |
-| 13.3 | Consulta, queja, reclamación o incidencia incompleta: el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta» |
-| DF 2.ª y 3.ª | Plazos propios en servicios financieros (Ley 44/2002, art. 29.5.b: un mes; servicios de pago, art. 69 del RDL 19/2018) y en consumo (art. 21.3 del TRLGDCU: quince días desde la presentación «para dar respuesta a las reclamaciones») |
+| 13.3 | Consulta, queja, reclamación o incidencia incompleta: el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta» (esa frase, según lo leído, no nombra la queja) |
+| DF 2.ª y 3.ª | Plazos propios en servicios financieros (Ley 44/2002, art. 29.5.b: un mes; servicios de pago, art. 69 del RDL 19/2018) y en consumo (art. 21.3 del TRLGDCU: quince días desde la presentación para «dar respuesta a las reclamaciones») |
 | 17.1 | Resolución en quince días hábiles como máximo, salvo plazo sectorial distinto |
 | 17.2 | Incidencias de continuidad en contratos de tracto sucesivo de servicios básicos: respuesta en dos horas |
 | 17.3 | Facturación o cobros indebidos: respuesta en cinco días |

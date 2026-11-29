@@ -117,7 +117,7 @@ test('N3: redacción de los arts. 2.4, 2.6, 13.3 y 21.3', () => {
   assert.match(notices, /comunicaciones electrónicas rige la normativa sectorial y esta ley se aplica como supletoria \(art\. 2\.6\)/);
   assert.doesNotMatch(notices, /se aplican con preferencia/);
   const deadlines = P.CASE_NOTICES.join('\n');
-  assert.match(deadlines, /quince días desde la presentación «para dar respuesta a las reclamaciones»/);
+  assert.match(deadlines, /quince días desde la presentación para «dar respuesta a las reclamaciones»/);
   assert.match(deadlines, /13\.3.*consulta, queja, reclamación o incidencia.*sin subsanación, «se considerará resuelta»/);
 });
 

@@ -103,7 +103,7 @@ Decisiones donde la especificación no llegaba, siempre sin dar nada por bueno a
 
 ## Qué NO hace
 - No aplica los plazos propios de servicios financieros (DF 2.ª: Ley 44/2002, art. 29.5.b, un mes desde la
-  presentación; servicios de pago, art. 69 del RDL 19/2018) ni los quince días «para dar respuesta a las
+  presentación; servicios de pago, art. 69 del RDL 19/2018) ni los quince días para «dar respuesta a las
   reclamaciones» del art. 21.3 del TRLGDCU (DF 3.ª), cuya relación con el 17.1 debe ver un jurista.
 - No aplica el art. 13.3 (consulta, queja, reclamación o incidencia incompleta: el plazo empieza con la
   subsanación y, sin ella, «se considerará resuelta»): cuenta siempre desde `presentado`.

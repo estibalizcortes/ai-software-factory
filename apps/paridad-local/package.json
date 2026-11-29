@@ -6,7 +6,8 @@
   "description": "Registro retributivo e indicadores de brecha de género calculados en el navegador",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test --experimental-test-coverage \"test/*.test.js\"",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "coverage": "node --test --experimental-test-coverage \"test/*.test.js\"",
     "e2e": "node e2e/app.e2e.cjs"
   }
 }

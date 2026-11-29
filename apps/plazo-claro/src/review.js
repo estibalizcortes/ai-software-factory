@@ -12,8 +12,8 @@
   const DISCLAIMER = 'No certifica el cumplimiento de la ley, no es la auditoría del artículo 22 ni sustituye a la revisión jurídica.';
   const BOUNDARY = 'La frontera del 28/12/2026 es un cálculo propio: doce meses desde la entrada en vigor (DT única.1 y DF 8.ª).';
   const CASE_NOTICES = [
-    'El art. 21.3 del TRLGDCU (DF 3.ª) fija quince días desde la presentación «para dar respuesta a las reclamaciones», sin decir «hábiles» en lo leído: su relación con el art. 17.1 debe verla un jurista. La app no lo aplica.',
-    'Art. 13.3 (consulta, queja, reclamación o incidencia): si está incompleta, el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta». La app no aplica ninguna de las dos reglas: cuenta siempre desde «presentado».',
+    'El art. 21.3 del TRLGDCU (DF 3.ª) fija quince días desde la presentación para «dar respuesta a las reclamaciones», sin decir «hábiles» en lo leído: su relación con el art. 17.1 debe verla un jurista. La app no lo aplica.',
+    'Art. 13.3 (consulta, queja, reclamación o incidencia): si está incompleta, el plazo de resolución empieza con la subsanación y, sin subsanación, «se considerará resuelta» (la frase leída no nombra la queja). La app no aplica ninguna de las dos reglas: cuenta siempre desde «presentado».',
     'Interpretación propia: contar como naturales los cinco días del art. 17.3 (salvo que se elijan hábiles) y fijar el inicio del cómputo de los arts. 17.2 y 17.3 en «presentado».',
   ];
   const STATES = ['en plazo', 'fuera de plazo', 'vencido', 'pendiente', 'revisar'];
