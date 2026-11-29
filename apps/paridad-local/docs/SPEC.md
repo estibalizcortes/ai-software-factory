@@ -73,7 +73,8 @@ Límites:
 | Columnas | 200 (hasta la GR) |
 | Cadenas compartidas | 500 000 |
 | Caracteres por celda | 1 000 |
-| Elementos y atributos XML retenidos a la vez, por parte | 1 000 000 |
+| Elementos XML retenidos a la vez, por parte | 500 000 |
+| Atributos XML retenidos a la vez, por parte | 2 000 000 |
 
 Decisiones:
 

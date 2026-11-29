@@ -205,7 +205,7 @@ test('XML hostil o estructura inesperada', async () => {
   await rejects(sheet(`<worksheet xmlns="${MAIN}"><sheetData>`), /XML no válido/);
   await rejects(sheet(worksheet('<row><c><v>&otra;</v></c></row>')), /Entidad no admitida/);
   await rejects(sheet(Buffer.from([0x3c, 0xff, 0x3e])), /dañado/);
-  await rejects(sheet(worksheet('', { after: '<a/>'.repeat(1000001) })), /demasiados elementos/);
+  await rejects(sheet(worksheet('', { after: '<a/>'.repeat(500001) })), /demasiados elementos/);
   for (const data of [
     '<row r="2"/><row r="2"/>', '<row r="3"/><row r="2"/>', '<row r="1048577"/>', '<row r="1"><c r="A2"><v>1</v></c></row>',
     '<row><c r="B1"/><c r="A1"/></row>', '<row><c r="XFE1"/></row>', '<row><c r="1A"/></row>', '<row><c><v>1</v><v>2</v></c></row>',
@@ -275,7 +275,10 @@ test('revisión independiente de la v0.2: casos hostiles y de formato', async ()
   await rejects(workbook({ rows: [HEADER, ROW], after: `<mergeCells><mergeCell ref="${'A1:'.repeat(5)}"/></mergeCells>` }), /dañado/);
 
   const attributes = Array.from({ length: 100 }, (_, i) => `a${i}="1"`).join(' ');
-  await rejects(workbook({ rows: [HEADER, ROW], after: `<x ${attributes}/>`.repeat(12000) }), /demasiados elementos o atributos/);
+  await rejects(workbook({ rows: [HEADER, ROW], after: `<x ${attributes}/>`.repeat(21000) }), /demasiados elementos o atributos/);
+  // Un libro legítimo con 60.000 estilos de muchos atributos se sigue leyendo.
+  const xf = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1" indent="1" textRotation="0" shrinkToFit="0" readingOrder="1"/></xf>';
+  ok(await parse({ rows: [HEADER, ROW], styles: `<cellXfs>${xf.repeat(60000)}</cellXfs>` }));
 
   const many = await parsePayroll(`id;sexo;grupo;horas;salario_base\n${'x;x;;x;x\n'.repeat(3000)}`);
   assert.ok(many.errors.length >= MAX_ERRORS && many.errors.length < MAX_ERRORS + 10);
