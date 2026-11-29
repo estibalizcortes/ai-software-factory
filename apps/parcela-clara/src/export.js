@@ -61,7 +61,7 @@
       if (notes.length > shown.length) lines.push(`- … y ${notes.length - shown.length} más que no caben en este mensaje (pídanos el informe completo).`);
     }
     if (file.error || file.counts.error) lines.push('', 'Le agradeceremos que corrija los errores y nos envíe de nuevo el fichero.');
-    else if (file.notes.some((n) => n.level === 'aviso' && !n.parcel)) {
+    else if (file.notes.some((n) => n.unchecked)) {
       lines.push('', 'No hemos detectado errores en lo revisado, pero puede haber contenido sin revisar o sin exportar: vea los avisos del fichero.');
     } else lines.push('', 'No hemos detectado errores en las comprobaciones de formato y geometría realizadas.');
     lines.push('', 'Gracias.');

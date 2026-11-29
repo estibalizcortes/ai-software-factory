@@ -94,7 +94,7 @@
       ['Cambios', report.changes],
     ]));
     const unread = report.unreadable ? ` Además, ${plural(report.unreadable, 'fichero no se ha podido revisar', 'ficheros no se han podido revisar')}: sus parcelas no están en el recuento ni en el GeoJSON.` : '';
-    const general = report.files.reduce((n, f) => n + (f.error ? 0 : f.notes.filter((note) => note.level === 'aviso' && !note.parcel).length), 0);
+    const general = report.files.reduce((n, f) => n + (f.error ? 0 : f.notes.filter((note) => note.unchecked).length), 0);
     const unchecked = general ? ` Hay ${plural(general, 'aviso de fichero', 'avisos de fichero')}: puede haber contenido sin revisar o sin exportar.` : '';
     $('excluidas').textContent = `${plural(report.excluded, 'parcela queda', 'parcelas quedan')} fuera del GeoJSON.${unread}${unchecked}`;
     $('excluidas').dataset.level = report.excluded || report.unreadable ? 'error' : general ? 'aviso' : 'ok';

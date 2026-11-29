@@ -230,3 +230,10 @@ test('B7: un CSV con demasiadas parcelas se rechaza antes de construirlas', () =
   assert.match(one(rows(100001)).error, /El CSV supera las 100000 parcelas/);
   assert.equal(one(rows(1000)).read, 1000);
 });
+
+test('N1: un aviso de fichero sin contenido omitido no alarma al proveedor', () => {
+  const f = one(String(collection(feature())).replace(/^\{/, '{"name":"capa",'));
+  assert.match(warnings(f), /no se exportan: .*name/);
+  assert.doesNotMatch(supplierMessage(f), /sin revisar/);
+  assert.ok(!f.notes.some((n) => n.unchecked));
+});

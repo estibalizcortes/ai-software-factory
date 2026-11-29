@@ -59,7 +59,7 @@ const fits = async (page, what) => {
   await page.keyboard.press('Enter');
   await reviewed(page);
   assert.deepEqual(await summary(page), { Ficheros: 3, 'Parcelas leídas': 8, Exportables: 5, Excluidas: 3, Errores: 4, Avisos: (await summary(page)).Avisos, Cambios: (await summary(page)).Cambios });
-  assert.match(await text(page, '#excluidas'), /^3 parcelas quedan fuera del GeoJSON\. Hay 2 avisos de fichero/);
+  assert.match(await text(page, '#excluidas'), /^3 parcelas quedan fuera del GeoJSON\. Hay 1 aviso de fichero/);
   assert.equal(await page.locator('.file-report').count(), 3);
   assert.match(await text(page, '#informes'), /GeoJSON[\s\S]*CSV[\s\S]*KML/);
   assert.match(await text(page, '#informes'), /Parcela 3 \(«Lote inventado 3[\s\S]*se cruzan/);

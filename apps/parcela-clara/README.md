@@ -34,8 +34,8 @@ país). Cada parte puede requerir su propia declaración. Cada declaración admi
 25 000 000 bytes sumando todos sus ficheros, 1 000 productores por mercancía y 10 000 productores en
 total: las partes divididas por tamaño no caben juntas en una misma declaración.
 
-El resumen sale en verde solo si no hay parcelas excluidas, ficheros sin revisar ni avisos de fichero
-(por ejemplo, un `NetworkLink` o un `Placemark` sin geometría reconocida).
+El resumen sale en verde solo si no hay parcelas excluidas, ficheros sin revisar ni contenido sin
+revisar (por ejemplo, un `NetworkLink` o un `Placemark` sin geometría reconocida).
 
 ## Formatos de entrada
 El tipo se detecta por el contenido, no por la extensión. Reglas completas: [especificación](docs/SPEC.md).

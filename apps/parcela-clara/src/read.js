@@ -321,9 +321,10 @@
       }
       for (let i = node.children.length - 1; i >= 0; i--) stack.push({ node: node.children[i], parent: node.name });
     }
-    for (const [message, times] of found) notes.push({ level: 'aviso', message: times > 1 ? `${message} (${times} veces)` : message });
+    // «unchecked»: queda contenido sin revisar; otros avisos de fichero no lo implican.
+    for (const [message, times] of found) notes.push({ level: 'aviso', unchecked: true, message: times > 1 ? `${message} (${times} veces)` : message });
     if (empty.length) {
-      notes.push({ level: 'aviso', message: `${empty.length} <Placemark> sin geometría reconocida (no son parcelas y no se exportan): ${list(empty)}.` });
+      notes.push({ level: 'aviso', unchecked: true, message: `${empty.length} <Placemark> sin geometría reconocida (no son parcelas y no se exportan): ${list(empty)}.` });
     }
     return { parcels, notes };
   }
