@@ -2,8 +2,8 @@
 
 Revisa **en tu navegador** los ficheros de geolocalización de parcelas que envían los proveedores
 (GeoJSON, KML y CSV), antes de preparar una declaración de diligencia debida del Reglamento (UE)
-2023/1115 (EUDR). Da un informe y un mensaje por fichero y genera GeoJSON de salida. Los ficheros no
-salen del equipo.
+2023/1115 (EUDR). Da un informe y un mensaje por fichero (en español, inglés o francés) y genera
+GeoJSON de salida. Los ficheros no salen del equipo.
 
 > **Solo comprueba formato y geometría.** No dice que nada cumpla el EUDR, no analiza deforestación
 > ni legalidad y no envía nada a TRACES. Un resultado sin errores solo significa que no se han
@@ -25,7 +25,9 @@ Recorrido automático en Chromium, Firefox y WebKit (CI). Safari real: sin proba
    - **Correcciones seguras**: cierra anillos abiertos, renombra propiedades mal escritas y convierte
      `Area` de texto a número (con punto decimal). Todo queda en el registro de cambios.
    - **Ganado**: admite puntos de más de 4 ha y avisa de los polígonos.
-3. Mira cuántas parcelas quedan fuera. Copia o descarga el mensaje de cada proveedor.
+3. Mira cuántas parcelas quedan fuera. En cada informe elige el **idioma del mensaje** (español,
+   inglés o francés) y cópialo o descárgalo: sale lo que se ve en el cuadro. Los nombres de fichero,
+   identificadores y valores tomados del fichero no se traducen. La interfaz y los CSV siguen en español.
 4. Descarga el GeoJSON (solo parcelas sin errores), las incidencias y el registro de cambios.
 5. Pulsa **Borrar datos** o cierra la pestaña.
 
@@ -48,7 +50,8 @@ El tipo se detecta por el contenido, no por la extensión. Reglas completas: [es
   (o `latitud`) y `lon` (o `longitud`); opcionales `ProducerName`, `ProducerCountry`,
   `ProductionPlace` y `Area`. Una fila es un punto; varias filas seguidas con el mismo `id` son los
   vértices de un polígono. Con separador `,`, los decimales con coma van entre comillas y ninguna fila
-  puede tener más celdas que la cabecera. Un CSV que no sea UTF-8 se lee como Windows-1252 con aviso, y
+  puede tener más celdas que la cabecera. Con ese separador, si `lat` y `lon` de una fila no tienen
+  parte decimal, se avisa: puede ser una coma decimal sin comillas que ha desplazado columnas. Un CSV que no sea UTF-8 se lee como Windows-1252 con aviso, y
   se rechaza si además contiene restos de UTF-8.
 
 En un `MultiPolygon`, los polígonos que se solapan, se contienen o comparten un tramo de lado son error;
@@ -77,8 +80,9 @@ P-002;6,210001;-1,590001;Finca Imaginaria;GH;Campo B;1,75
 
 Un fichero que supera un límite se rechaza entero, con el motivo; nunca se revisa a medias. Si se agota
 el cálculo de cruces o solapes, las parcelas sin comprobar son **error**. Puede ocurrir con polígonos
-válidos muy densos (por ejemplo, miles de lados paralelos en diagonal, o dos polígonos de miles de
-vértices encajados en un mismo `MultiPolygon`).
+válidos muy densos (por ejemplo, miles de lados paralelos en diagonal, dos polígonos de miles de
+vértices encajados en un mismo `MultiPolygon`, o miles de polígonos de un `MultiPolygon` cuyos
+rectángulos envolventes se solapan en longitud y en latitud).
 
 ## Limitaciones
 - No comprueba solapes entre parcelas distintas.
@@ -93,6 +97,9 @@ vértices encajados en un mismo `MultiPolygon`).
 - Al abrir un informe CSV en una hoja de cálculo, un texto que parezca una fórmula lleva un apóstrofo
   delante y un identificador numérico puede mostrarse sin ceros iniciales.
 - El mensaje para el proveedor recoge hasta 200 líneas; el CSV de incidencias las lleva todas.
+- Las traducciones al inglés y al francés son propias y **no las ha revisado un hablante nativo**.
+- En un CSV separado por `,`, una coma decimal sin comillas puede quedar sin detectar si el número de
+  celdas coincide y `lat` o `lon` conservan parte decimal.
 - Pendiente antes de venderlo: lo indicado al final de la [especificación](docs/SPEC.md#pendiente-de-verificar-antes-de-vender).
 
 ## Pruebas

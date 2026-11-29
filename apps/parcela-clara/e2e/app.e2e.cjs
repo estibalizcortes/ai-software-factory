@@ -105,6 +105,41 @@ const fits = async (page, what) => {
   assert.equal(await page.evaluate(() => { const a = document.activeElement; return a.selectionEnd - a.selectionStart === a.value.length; }), true);
   ok('descarga GeoJSON, incidencias, cambios y mensaje al proveedor, y lo copia');
 
+  const language = page.getByLabel('Idioma del mensaje para proveedor-ficticio-1.geojson');
+  const area = page.locator('textarea').first();
+  assert.deepEqual([await language.inputValue(), await area.getAttribute('lang')], ['es', 'es']);
+  assert.deepEqual(await language.locator('option').allTextContents(), ['Español', 'English', 'Français']);
+  // En Chromium, además con el teclado: la primera letra de la opción la elige.
+  for (const [key, code, start] of [['e', 'en', /^Hello,\n[\s\S]*Plots read: 4\. Exportable: 2\. Excluded: 2\.[\s\S]*Thank you\.$/],
+    ['f', 'fr', /^Bonjour,\n[\s\S]*Parcelles lues : 4\.[\s\S]*Merci\.$/]]) {
+    if (code === 'en' || engine !== 'chromium') await language.selectOption(code);
+    else {
+      await language.focus();
+      await page.keyboard.press(key);
+    }
+    const visible = await area.inputValue();
+    assert.match(visible, start);
+    assert.equal(await area.getAttribute('lang'), code);
+    assert.equal((await downloaded(page, page.getByRole('button', { name: 'Descargar mensaje: proveedor-ficticio-1.geojson' }))).text, visible);
+    await page.evaluate(() => { navigator.clipboard.writeText = async (value) => { window.copied = value; }; });
+    await copy.click();
+    await page.getByText('Mensaje copiado.').waitFor();
+    assert.equal(await page.evaluate(() => window.copied), visible);
+  }
+  assert.equal(await page.locator('textarea').nth(1).getAttribute('lang'), 'es');
+  await page.click('#ganado');
+  await reviewed(page);
+  assert.deepEqual([await language.inputValue(), await area.getAttribute('lang')], ['fr', 'fr']);
+  assert.match(await area.inputValue(), /^Bonjour,/);
+  await page.click('#ganado');
+  await reviewed(page);
+  await page.click('#ejemplo');
+  await reviewed(page);
+  assert.deepEqual([await language.inputValue(), await area.getAttribute('lang')], ['es', 'es']);
+  assert.match(await page.getAttribute('html', 'lang'), /^es$/);
+  assert.match((await downloaded(page, page.locator('#csv-incidencias'))).text, /^\ufeffFichero;Gravedad;/);
+  ok('el mensaje se genera en español, inglés o francés; copiar y descargar usan el visible');
+
   await upload(page, [geojson.text, geojson.name]);
   const again = await summary(page);
   assert.deepEqual([again.Exportables, again.Errores, again.Cambios], [5, 0, 0]);

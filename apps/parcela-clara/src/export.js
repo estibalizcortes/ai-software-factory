@@ -1,6 +1,7 @@
 // Textos de salida: informes CSV (separador «;») y mensaje para el proveedor. Script clásico: file:// y require() en Node.
 (function (root) {
   'use strict';
+  const { t, translate } = typeof module !== 'undefined' ? require('./i18n.js') : root.Parcela;
   const { clip } = typeof module !== 'undefined' ? require('./read.js') : root.Parcela;
 
   const MESSAGE_LINES = 200;
@@ -20,13 +21,14 @@
 
   const toCsv = (rows) => `\ufeff${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 
-  const oneLine = (text) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ');
+  const oneLine = (text) => text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ');
 
-  function where({ parcel, line }) {
-    if (!parcel) return 'Fichero';
-    const id = parcel.id ? ` («${oneLine(clip(parcel.id, 60))}»)` : '';
-    return `Parcela ${parcel.position}${id}${line ? `, fila ${line}` : ''}`;
+  function location({ parcel, line }) {
+    if (!parcel) return t`Fichero`;
+    const id = parcel.id ? t` («${oneLine(clip(parcel.id, 60))}»)` : '';
+    return t`Parcela ${parcel.position}${id}${line ? t`, fila ${line}` : ''}`;
   }
+  const where = (note, lang) => translate(location(note), lang);
 
   const LEVELS = { error: 'Error', aviso: 'Aviso', cambio: 'Cambio' };
 
@@ -44,27 +46,37 @@
     ...rows(report, ['cambio'], (file, n, at) => [file.name, ...at, n.message, n.parcel.excluded ? 'No' : 'Sí']),
   ]);
 
-  function supplierMessage(file) {
-    const name = oneLine(clip(file.name, 200));
-    const lines = ['Hola:', '', `Hemos revisado el formato y la geometría del fichero de parcelas «${name}».`];
-    if (file.error) lines.push('', `No hemos podido revisarlo: ${oneLine(file.error)}`);
-    else {
-      lines.push(`Parcelas leídas: ${file.read}. Exportables: ${file.exportable}. Excluidas: ${file.excluded}.`);
-    }
+  // «lang»: «es», «en» o «fr». Cada línea se traduce y se aplana: ningún valor del fichero añade líneas.
+  function supplierMessage(file, lang = 'es') {
+    const lines = [];
+    const say = (...texts) => lines.push(...texts.map((text) => oneLine(translate(text, lang))));
+    const gap = () => lines.push('');
+    say(t`Hola:`);
+    gap();
+    say(t`Hemos revisado el formato y la geometría del fichero de parcelas «${clip(file.name, 200)}».`);
+    if (file.error) {
+      gap();
+      say(t`No hemos podido revisarlo: ${translate(file.errorText, lang)}`);
+    } else say(t`Parcelas leídas: ${file.read}. Exportables: ${file.exportable}. Excluidas: ${file.excluded}.`);
     let room = MESSAGE_LINES;
-    for (const [level, title] of [['error', 'Errores que hay que corregir'], ['aviso', 'Avisos que conviene revisar'], ['cambio', 'Cambios que hemos hecho en los datos']]) {
+    for (const [level, title] of [['error', t`Errores que hay que corregir`], ['aviso', t`Avisos que conviene revisar`], ['cambio', t`Cambios que hemos hecho en los datos`]]) {
       const notes = file.notes.filter((n) => n.level === level && !(file.error && n.message === file.error));
       if (!notes.length) continue;
       const shown = notes.slice(0, room);
       room -= shown.length;
-      lines.push('', `${title} (${notes.length}):`, ...shown.map((n) => `- ${where(n)}: ${oneLine(n.message)}`));
-      if (notes.length > shown.length) lines.push(`- … y ${notes.length - shown.length} más que no caben en este mensaje (pídanos el informe completo).`);
+      gap();
+      say(t`${title} (${notes.length}):`);
+      // «n.text» se traduce aparte para que un texto sin marcar falle en lugar de salir en español.
+      say(...shown.map((n) => t`- ${location(n)}: ${translate(n.text, lang)}`));
+      if (notes.length > shown.length) say(t`- … y ${notes.length - shown.length} más que no caben en este mensaje (pídanos el informe completo).`);
     }
-    if (file.error || file.counts.error) lines.push('', 'Le agradeceremos que corrija los errores y nos envíe de nuevo el fichero.');
+    gap();
+    if (file.error || file.counts.error) say(t`Le agradeceremos que corrija los errores y nos envíe de nuevo el fichero.`);
     else if (file.notes.some((n) => n.unchecked)) {
-      lines.push('', 'No hemos detectado errores en lo revisado, pero puede haber contenido sin revisar o sin exportar: vea los avisos del fichero.');
-    } else lines.push('', 'No hemos detectado errores en las comprobaciones de formato y geometría realizadas.');
-    lines.push('', 'Gracias.');
+      say(t`No hemos detectado errores en lo revisado, pero puede haber contenido sin revisar o sin exportar: vea los avisos del fichero.`);
+    } else say(t`No hemos detectado errores en las comprobaciones de formato y geometría realizadas.`);
+    gap();
+    say(t`Gracias.`);
     return lines.join('\n');
   }
 

@@ -35,6 +35,7 @@ label.option { flex-direction: row; gap: .6rem; align-items: flex-start; font-we
 input, select, textarea, button { font: inherit; border-radius: .5rem; }
 input, select, textarea { border: 1px solid #7b8794; padding: .5rem; background: var(--paper); color: inherit; font-weight: 400; width: 100%; max-width: 100%; }
 textarea { font-size: .875rem; resize: vertical; }
+.language { max-width: 24rem; margin: .75rem 0; }
 button { min-height: 2.75rem; padding: .5rem 1rem; border: 2px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
 button.secondary { background: var(--paper); color: var(--accent); }
 button[aria-disabled="true"] { border-color: var(--muted); color: var(--muted); cursor: default; }

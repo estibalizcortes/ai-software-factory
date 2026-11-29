@@ -99,8 +99,9 @@ test('A1: sin cálculo suficiente para comparar los polígonos, error', () => {
   const start = Date.now();
   assert.match(errors(one(pair(3000))), /No se ha podido comprobar.*polígonos/);
   assert.ok(Date.now() - start < 5000);
-  const column = raw('MultiPolygon', `[${Array.from({ length: 12000 }, (_, i) => ringText([[0, 3 * i], [2, 3 * i], [0, 3 * i + 1]])).join(',')}]`);
-  assert.match(errors(one(column)), /No se ha podido comprobar.*polígonos/);
+  // Triángulos inclinados paralelos: sus cajas se solapan en los dos ejes y el barrido no las separa.
+  const slanted = raw('MultiPolygon', `[${Array.from({ length: 12000 }, (_, i) => ringText([[0, 3 * i], [1000000, 1000000 + 3 * i], [0, 3 * i + 1]])).join(',')}]`);
+  assert.match(errors(one(slanted)), /No se ha podido comprobar.*polígonos/);
 });
 
 // --- M ---

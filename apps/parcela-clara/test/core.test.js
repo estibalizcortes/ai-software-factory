@@ -451,7 +451,7 @@ test('CA10/CA21: polígonos enormes: cruce detectado y, sin presupuesto para com
   start = Date.now();
   failsWith(polygon(wide(7000)), /límite de cálculo/);
   assert.ok(Date.now() - start < 10000, 'coste acotado');
-  assert.match(ringProblem(star(100).map(([x, y]) => ({ x, y })), { left: 3 }), /límite de cálculo/);
+  assert.match(String(ringProblem(star(100).map(([x, y]) => ({ x, y })), { left: 3 })), /límite de cálculo/);
   // El presupuesto es por fichero: no afecta al siguiente.
   const report = batch([polygon(wide(7000)), polygon(star(100))]);
   assert.deepEqual(report.files.map((f) => f.exportable), [0, 1]);

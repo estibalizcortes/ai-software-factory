@@ -4,11 +4,13 @@
   const P = globalThis.Parcela;
   const $ = (id) => document.getElementById(id);
   const PAGE = 50;
+  const LANGUAGES = { es: 'Español', en: 'English', fr: 'Français' };
 
   let inputs = [];
   let report = null;
   let parts = [];
   let loadId = 0;
+  let languages = []; // idioma elegido para el mensaje de cada fichero; se conserva al recalcular
 
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -48,15 +50,26 @@
   }
 
   function fileCard(file, index) {
-    const message = P.supplierMessage(file);
     const area = el('textarea', { rows: '8', readonly: '' });
-    area.value = message;
     const status = el('p', { class: 'hint', role: 'status' });
     const name = P.clip(file.name, 120);
+    const language = el('select', {}, ...P.LANGS.map((code) => el('option', { value: code, lang: code }, LANGUAGES[code])));
+    // Copiar y descargar toman el texto del cuadro: siempre el idioma visible.
+    const write = () => {
+      area.lang = language.value;
+      area.value = P.supplierMessage(file, language.value);
+    };
+    language.value = languages[index] || 'es';
+    language.addEventListener('change', () => {
+      languages[index] = language.value;
+      status.textContent = '';
+      write();
+    });
+    write();
     const copy = el('button', { type: 'button', class: 'secondary', 'aria-label': `Copiar mensaje: ${name}` }, 'Copiar mensaje');
     copy.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(message);
+        await navigator.clipboard.writeText(area.value);
         status.textContent = 'Mensaje copiado.';
       } catch {
         area.focus();
@@ -65,7 +78,7 @@
       }
     });
     const save = el('button', { type: 'button', class: 'secondary', 'aria-label': `Descargar mensaje: ${name}` }, 'Descargar mensaje');
-    save.addEventListener('click', () => download(`mensaje-proveedor-${index + 1}.txt`, () => message, 'text/plain;charset=utf-8', status));
+    save.addEventListener('click', () => download(`mensaje-proveedor-${index + 1}.txt`, () => area.value, 'text/plain;charset=utf-8', status));
     const ordered = ['error', 'aviso', 'cambio'].flatMap((level) => file.notes.filter((n) => n.level === level));
     return el('section', { class: 'card file-report' },
       el('h2', {}, name),
@@ -78,6 +91,7 @@
         ['Avisos', file.counts.aviso],
       ])),
       ...(ordered.length ? paged(`Incidencias y cambios de ${name}`, ordered) : [el('p', {}, 'Sin errores, avisos ni cambios en las comprobaciones realizadas.')]),
+      el('label', { class: 'language' }, `Idioma del mensaje para ${name}`, language),
       el('label', {}, `Mensaje para el proveedor de ${name}`, area),
       el('div', { class: 'actions' }, copy, save),
       status);
@@ -149,6 +163,7 @@
     const mine = ++loadId;
     clearResults();
     inputs = [];
+    languages = [];
     $('estado').textContent = 'Leyendo ficheros…';
     let total = 0;
     const read = [];
@@ -201,11 +216,13 @@
   $('ejemplo').addEventListener('click', () => {
     loadId++;
     inputs = P.sampleFiles();
+    languages = [];
     run();
   });
   $('borrar').addEventListener('click', () => {
     loadId++;
     inputs = [];
+    languages = [];
     clearResults();
     $('estado').textContent = 'Datos borrados.';
     $('ficheros').focus();

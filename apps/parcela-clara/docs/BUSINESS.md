@@ -20,7 +20,9 @@ parcelas se entrega como GeoJSON con reglas propias
 ## Propuesta de valor
 - **Lote por proveedor:** muchos ficheros a la vez, un informe y un mensaje listo para devolver a cada uno.
 - Las parcelas con error no se exportan y siempre se dice cuántas quedan fuera; cada cambio se registra.
-- Los datos **no salen del equipo** (sin red por CSP), sin cuenta ni instalación. En español.
+- Los datos **no salen del equipo** (sin red por CSP), sin cuenta ni instalación. Interfaz en español;
+  mensaje al proveedor en español, inglés o francés (traducciones propias, **sin revisar por un hablante
+  nativo**).
 
 ## Competencia y precios publicados
 
@@ -60,7 +62,8 @@ jurídica y mantenimiento ante cambios de las reglas oficiales: sin presupuesto 
 | Dar por bueno un fichero que TRACES rechace | Aviso de que no garantiza la aceptación; **pendiente una carga real en el entorno de aceptación** |
 | Rechazar parcelas que TRACES admitiría (solapes en `MultiPolygon`, puntos repetidos, límite de cálculo) | Decisiones prudentes señaladas en la [especificación](SPEC.md); confirmarlas en TRACES |
 | Alterar el terreno declarado | Sin reproyección ni borrado de huecos; truncado sobre el texto; registro de cambios |
-| Un CSV mal formado desplaza columnas | Errores por celdas sobrantes; queda un caso sin detectar si el número de celdas coincide |
+| Un CSV mal formado desplaza columnas | Error por celdas sobrantes y aviso si `lat` y `lon` quedan sin decimales; queda sin detectar si el número de celdas coincide y alguna conserva decimales |
+| Una traducción errónea confunde al proveedor | Traducciones propias en inglés y francés sin revisar por un hablante nativo: revisarlas antes de vender |
 | Aplazamiento o cambio de reglas | Fuentes y fecha de consulta en la especificación |
 | Interpretarse como certificado de cumplimiento | La interfaz y la documentación lo niegan; condiciones de venta que lo repitan |
 | Repositorio público | La licencia prohíbe el uso, pero no lo impide técnicamente |
@@ -69,7 +72,8 @@ jurídica y mantenimiento ante cambios de las reglas oficiales: sin presupuesto 
 1. Quien importa recibe ficheros defectuosos con frecuencia — pedir 20 ficheros anonimizados a 5 empresas.
 2. Devolver el informe al proveedor ahorra trabajo — medir el tiempo actual en esas empresas.
 3. 39 € / 149 € son aceptables frente a las opciones gratuitas — ofrecerlo a 15 contactos.
-4. Los proveedores necesitan el mensaje en inglés o francés (hoy solo en español).
+4. Los proveedores necesitan el mensaje en inglés o francés (disponible desde la v0.2) — preguntar a
+   esas empresas qué idiomas usan sus proveedores.
 
 ## Cuestiones legales
 - **RGPD:** la ubicación de una parcela y el nombre de un productor persona física son datos
@@ -81,5 +85,5 @@ jurídica y mantenimiento ante cambios de las reglas oficiales: sin presupuesto 
 - «EUDR» y «TRACES» se citan solo de forma descriptiva, sin vínculo con la Comisión Europea.
 
 ## Antes de vender
-Carga real en TRACES · texto consolidado vigente · prueba en Safari real · búsqueda de marca ·
+Carga real en TRACES · revisión nativa del inglés y el francés · texto consolidado vigente · prueba en Safari real · búsqueda de marca ·
 condiciones y facturación · decidir si el repositorio debe seguir siendo público.

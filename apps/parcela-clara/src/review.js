@@ -1,6 +1,7 @@
 // Reglas de geometría y propiedades, límites y GeoJSON de salida. Script clásico: file:// y require() en Node.
 (function (root) {
   'use strict';
+  const { t, translate } = typeof module !== 'undefined' ? require('./i18n.js') : root.Parcela;
   const { MAX_PARCELS, Rejected, Num, readFile, squash, clip, list } = typeof module !== 'undefined' ? require('./read.js') : root.Parcela;
   const { XmlError } = typeof module !== 'undefined' ? require('./xml.js') : root.Parcela;
 
@@ -35,19 +36,19 @@
 
   // Devuelve millonésimas de grado (entero exacto) y el texto truncado.
   function coordinate(value, limit, axis, tally) {
-    if (!(value instanceof Num)) bad(`La ${axis} no es un número.`);
+    if (!(value instanceof Num)) bad(t`La ${axis} no es un número.`);
     const { raw, line } = value;
-    if (raw === '') bad(`Falta la ${axis}.`, line);
+    if (raw === '') bad(t`Falta la ${axis}.`, line);
     const match = DECIMAL.exec(raw);
     if (!match) {
-      bad(EXPONENT.test(raw) ? `La ${axis} «${clip(raw)}» usa notación exponencial: escribe todos los decimales.`
-        : `La ${axis} «${clip(raw)}» no es un número finito.`, line);
+      bad(EXPONENT.test(raw) ? t`La ${axis} «${clip(raw)}» usa notación exponencial: escribe todos los decimales.`
+        : t`La ${axis} «${clip(raw)}» no es un número finito.`, line);
     }
     const [, sign, integer, fraction = ''] = match;
     const int = integer.replace(/^0+(?=\d)/, '');
     const whole = int.length > 3 ? Infinity : Number(int);
     if (whole > limit || (whole === limit && /[1-9]/.test(fraction))) {
-      bad(`La ${axis} «${clip(raw)}» está fuera de ±${limit}. Orden: longitud, latitud en WGS 84.`, line);
+      bad(t`La ${axis} «${clip(raw)}» está fuera de ±${limit}. Orden: longitud, latitud en WGS 84.`, line);
     }
     const kept = fraction.slice(0, 6);
     const text = `${sign === '-' ? '-' : ''}${int}${kept ? `.${kept}` : ''}`;
@@ -59,11 +60,11 @@
   }
 
   function position(value, tally) {
-    if (!Array.isArray(value) || value.length < 2 || value.length > 3) bad('Cada posición debe ser [longitud, latitud], con la altitud como mucho.');
-    const x = coordinate(value[0], 180, 'longitud', tally);
-    const y = coordinate(value[1], 90, 'latitud', tally);
+    if (!Array.isArray(value) || value.length < 2 || value.length > 3) bad(t`Cada posición debe ser [longitud, latitud], con la altitud como mucho.`);
+    const x = coordinate(value[0], 180, t`longitud`, tally);
+    const y = coordinate(value[1], 90, t`latitud`, tally);
     if (value.length === 3) {
-      if (!(value[2] instanceof Num) || !Number.isFinite(Number(value[2].raw))) bad('La altitud no es un número.', value[2]?.line);
+      if (!(value[2] instanceof Num) || !Number.isFinite(Number(value[2].raw))) bad(t`La altitud no es un número.`, value[2]?.line);
       tally.altitude++;
     }
     return { x: x.micro, y: y.micro, json: `[${x.text},${y.text}]` };
@@ -103,17 +104,17 @@
     const next = (i) => v[(i + 1) % n];
     const number = (i) => v[i].n ?? i + 1; // posición en el fichero, antes de eliminar repetidos
     for (let i = 0; i < n; i++) {
-      if (Math.abs(next(i).x - v[i].x) > 180e6) return 'Un lado abarca más de 180° de longitud (antimeridiano): divide la parcela.';
+      if (Math.abs(next(i).x - v[i].x) > 180e6) return t`Un lado abarca más de 180° de longitud (antimeridiano): divide la parcela.`;
     }
-    if (new Set(v.map((p) => `${p.x} ${p.y}`)).size !== n) return 'El anillo repite un vértice en puntos no consecutivos (se toca a sí mismo).';
+    if (new Set(v.map((p) => `${p.x} ${p.y}`)).size !== n) return t`El anillo repite un vértice en puntos no consecutivos (se toca a sí mismo).`;
     const other = v.find((p) => p.x !== v[0].x || p.y !== v[0].y);
-    if (!other || v.every((p) => orient(v[0], other, p) === 0)) return 'El polígono tiene área nula (todos los vértices están en línea).';
+    if (!other || v.every((p) => orient(v[0], other, p) === 0)) return t`El polígono tiene área nula (todos los vértices están en línea).`;
     for (let i = 0; i < n; i++) {
       const p = v[(i + n - 1) % n];
       const q = v[i];
       const r = next(i);
       if (orient(p, q, r) === 0 && Math.sign(p.x - q.x) === Math.sign(r.x - q.x) && Math.sign(p.y - q.y) === Math.sign(r.y - q.y)) {
-        return `El contorno forma un pico que vuelve sobre sí mismo en el vértice ${number(i)}.`;
+        return t`El contorno forma un pico que vuelve sobre sí mismo en el vértice ${number(i)}.`;
       }
     }
     // Barrido por el eje en que el anillo es más largo: solo se comparan lados cuyas cajas se solapan.
@@ -134,17 +135,17 @@
     const order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => lo[a] - lo[b]);
     for (let s = 0; s < n; s++) {
       const i = order[s];
-      for (let t = s + 1; t < n && lo[order[t]] <= hi[i]; t++) {
-        const j = order[t];
+      for (let u = s + 1; u < n && lo[order[u]] <= hi[i]; u++) {
+        const j = order[u];
         if (--budget.left < 0) {
-          return 'No se ha podido comprobar que los lados no se cruzan dentro del límite de cálculo: divide la parcela o el fichero.';
+          return t`No se ha podido comprobar que los lados no se cruzan dentro del límite de cálculo: divide la parcela o el fichero.`;
         }
         if (from[j] > to[i] || to[j] < from[i]) continue;
         const gap = Math.abs(i - j);
         if (gap === 1 || gap === n - 1) continue;
         if (touch(v[i], next(i), v[j], next(j))) {
           const [a, b] = [number(i), number(j)].sort((x, y) => x - y);
-          return `Los lados que empiezan en los vértices ${a} y ${b} se cruzan, se tocan o se solapan.`;
+          return t`Los lados que empiezan en los vértices ${a} y ${b} se cruzan, se tocan o se solapan.`;
         }
       }
     }
@@ -244,15 +245,26 @@
     const parts = rings.map((ring, i) => {
       const twice = ring.map((p) => ({ x: 2 * p.x, y: 2 * p.y })); // así los puntos medios siguen siendo enteros
       return { ring: twice, box: bounds(twice), number: i + 1 };
-    }).sort((a, b) => a.box[0].x - b.box[0].x);
+    });
+    // Se barre por el eje que más pares separa: así una columna o una fila de polígonos no cuesta n².
+    const separated = (axis) => {
+      const [low, high] = [0, 1].map((side) => Float64Array.from(parts, (p) => p.box[side][axis]).sort());
+      let ended = 0;
+      return low.reduce((total, start) => {
+        while (high[ended] < start) ended++;
+        return total + ended;
+      }, 0);
+    };
+    const axis = separated('x') >= separated('y') ? 'x' : 'y';
+    parts.sort((a, b) => a.box[0][axis] - b.box[0][axis]);
     const touching = [];
     for (let s = 0; s < parts.length; s++) {
-      for (let t = s + 1; t < parts.length && parts[t].box[0].x <= parts[s].box[1].x; t++) {
+      for (let u = s + 1; u < parts.length && parts[u].box[0][axis] <= parts[s].box[1][axis]; u++) {
         if (--budget.left < 0) return { kind: 'limit' };
-        if (apart(...parts[s].box, ...parts[t].box)) continue;
-        const kind = relate(parts[s], parts[t], budget);
+        if (apart(...parts[s].box, ...parts[u].box)) continue;
+        const kind = relate(parts[s], parts[u], budget);
         if (!kind) continue;
-        const pair = [parts[s].number, parts[t].number].sort((a, b) => a - b);
+        const pair = [parts[s].number, parts[u].number].sort((a, b) => a - b);
         if (kind !== 'touch') return { kind, pair };
         touching.push(pair);
       }
@@ -261,7 +273,7 @@
   }
 
   function checkRing(raw, close, tally, budget) {
-    if (!Array.isArray(raw) || !raw.length) bad('Hay un anillo vacío o que no es una lista de posiciones.');
+    if (!Array.isArray(raw) || !raw.length) bad(t`Hay un anillo vacío o que no es una lista de posiciones.`);
     const points = [];
     for (const [index, value] of raw.entries()) {
       const p = { ...position(value, tally), n: index + 1 };
@@ -272,11 +284,11 @@
     const first = points[0];
     const last = points[points.length - 1];
     if (first.x !== last.x || first.y !== last.y) {
-      if (!close) bad('El anillo está abierto (la última posición no es igual a la primera). Con «correcciones seguras» se cierra.');
+      if (!close) bad(t`El anillo está abierto (la última posición no es igual a la primera). Con «correcciones seguras» se cierra.`);
       points.push(first);
       tally.closed++;
     }
-    if (points.length < 4) bad('El anillo necesita al menos 4 posiciones (3 vértices distintos y el de cierre).');
+    if (points.length < 4) bad(t`El anillo necesita al menos 4 posiciones (3 vértices distintos y el de cierre).`);
     const problem = ringProblem(points.slice(0, -1), budget);
     if (problem) bad(problem);
     return points;
@@ -287,7 +299,7 @@
     const { type, coordinates } = geometry;
     const tally = { truncated: 0, short: 0, altitude: 0, duplicates: 0, closed: 0, example: '' };
     const warnings = [];
-    const array = (value) => (Array.isArray(value) ? value : bad(`Las coordenadas de «${type}» no tienen la estructura esperada.`));
+    const array = (value) => (Array.isArray(value) ? value : bad(t`Las coordenadas de «${type}» no tienen la estructura esperada.`));
     const join = (items) => ({ json: `[${items.map((i) => i.json).join(',')}]`, key: `[${items.map((i) => i.key).join('')}]` });
     const point = (value) => {
       const p = position(value, tally);
@@ -295,7 +307,7 @@
     };
     const outlines = []; // anillos sin la posición de cierre, para compararlos entre sí
     const polygon = (rings) => {
-      if (array(rings).length > 1) bad('El polígono tiene huecos (más de un anillo): divide la parcela en polígonos sin huecos. No se borra ningún hueco.');
+      if (array(rings).length > 1) bad(t`El polígono tiene huecos (más de un anillo): divide la parcela en polígonos sin huecos. No se borra ningún hueco.`);
       const points = checkRing(rings[0], safe || geometry.autoClose, tally, budget);
       outlines.push(points.slice(0, -1));
       return join([{ json: `[${points.map((p) => p.json).join(',')}]`, key: points.map((p) => `${p.x} ${p.y};`).join('') }]);
@@ -303,37 +315,37 @@
     let shape;
     if (type === 'Point') shape = point(coordinates);
     else if (type === 'MultiPoint') {
-      if (array(coordinates).length < 2) bad('Un «MultiPoint» necesita 2 posiciones o más.');
+      if (array(coordinates).length < 2) bad(t`Un «MultiPoint» necesita 2 posiciones o más.`);
       const points = coordinates.map(point);
       const first = new Map();
       const same = [];
       points.forEach(({ key }, i) => {
-        if (first.has(key)) same.push(`${first.get(key)} y ${i + 1}`);
+        if (first.has(key)) same.push(t`${first.get(key)} y ${i + 1}`);
         else first.set(key, i + 1);
       });
       if (same.length) {
-        bad(`«MultiPoint» con posiciones iguales tras truncar a 6 decimales: ${same.slice(0, 10).join(', ')}${same.length > 10 ? ` y ${same.length - 10} pares más` : ''}.`);
+        bad(t`«MultiPoint» con posiciones iguales tras truncar a 6 decimales: ${same.slice(0, 10)}${same.length > 10 ? t` y ${same.length - 10} pares más` : ''}.`);
       }
       shape = join(points);
     } else if (type === 'Polygon') shape = polygon(coordinates);
     else if (type === 'MultiPolygon') {
-      if (!array(coordinates).length) bad('El «MultiPolygon» está vacío.');
-      if (coordinates.length === 1) warnings.push('«MultiPolygon» con un solo polígono: bastaría un «Polygon».');
+      if (!array(coordinates).length) bad(t`El «MultiPolygon» está vacío.`);
+      if (coordinates.length === 1) warnings.push(t`«MultiPolygon» con un solo polígono: bastaría un «Polygon».`);
       shape = join(coordinates.map((rings, i) => {
         try {
           return polygon(rings);
         } catch (error) {
-          if (error instanceof Rejected) error.message = `Polígono ${i + 1}: ${error.message}`;
+          if (error instanceof Rejected) error.text = t`Polígono ${i + 1}: ${error.text}`;
           throw error;
         }
       }));
       const { kind, pair, touching } = partsProblem(outlines, budget);
-      if (kind === 'limit') bad('No se ha podido comprobar dentro del límite de cálculo que los polígonos del «MultiPolygon» no se solapan: divide la parcela o el fichero.');
+      if (kind === 'limit') bad(t`No se ha podido comprobar dentro del límite de cálculo que los polígonos del «MultiPolygon» no se solapan: divide la parcela o el fichero.`);
       if (kind) {
-        bad(`Los polígonos ${pair.join(' y ')} del «MultiPolygon» ${kind === 'overlap' ? 'se solapan o uno contiene al otro' : 'comparten un tramo de lado'}: sepáralos o únelos en uno.`);
+        bad(t`Los polígonos ${t`${pair[0]} y ${pair[1]}`} del «MultiPolygon» ${kind === 'overlap' ? t`se solapan o uno contiene al otro` : t`comparten un tramo de lado`}: sepáralos o únelos en uno.`);
       }
-      if (touching.length) warnings.push(`Polígonos del «MultiPolygon» que se tocan en algún punto: ${touching.length} pares (el primero, ${touching[0].join(' y ')}).`);
-    } else bad(`Geometría «${clip(String(type))}» no admitida: usa «Point», «MultiPoint», «Polygon» o «MultiPolygon».`);
+      if (touching.length) warnings.push(t`Polígonos del «MultiPolygon» que se tocan en algún punto: ${touching.length} pares (el primero, ${t`${touching[0][0]} y ${touching[0][1]}`}).`);
+    } else bad(t`Geometría «${clip(String(type))}» no admitida: usa «Point», «MultiPoint», «Polygon» o «MultiPolygon».`);
     return { json: `{"type":"${type}","coordinates":${shape.json}}`, key: `${type}${shape.key}`, tally, warnings };
   }
 
@@ -362,23 +374,23 @@
       else if (out.has(name)) repeated.add(name);
       else out.set(name, value);
     }
-    if (nulls.length) note('cambio', `Propiedades con valor null tratadas como ausentes: ${list(nulls)}.`);
+    if (nulls.length) note('cambio', t`Propiedades con valor null tratadas como ausentes: ${list(nulls)}.`);
     // Una nota por propiedad: miles de grafías no multiplican los mensajes.
     for (const [name, keys] of variants) {
-      if (options.safe) note('cambio', `Propiedad renombrada a «${name}»: antes ${list(keys)}.`);
-      else note('error', `La propiedad ${list(keys)} debe escribirse «${name}». Con «correcciones seguras» se renombra.`);
+      if (options.safe) note('cambio', t`Propiedad renombrada a «${name}»: antes ${list(keys)}.`);
+      else note('error', t`La propiedad ${list(keys)} debe escribirse «${name}». Con «correcciones seguras» se renombra.`);
     }
-    for (const name of repeated) note('error', `Hay varias propiedades que corresponden a «${name}»: deja solo una.`);
-    if (ignored.length) note('aviso', `Propiedades que el sistema ignora y no se exportan: ${list(ignored)}.`);
+    for (const name of repeated) note('error', t`Hay varias propiedades que corresponden a «${name}»: deja solo una.`);
+    if (ignored.length) note('aviso', t`Propiedades que el sistema ignora y no se exportan: ${list(ignored)}.`);
 
     const json = [];
     for (const name of NAMES.slice(0, 3)) {
       if (!out.has(name)) continue;
       const value = out.get(name);
-      if (typeof value !== 'string') note('error', `«${name}» debe ser un texto.`);
+      if (typeof value !== 'string') note('error', t`«${name}» debe ser un texto.`);
       else {
         if (name === 'ProducerCountry' && !COUNTRIES.has(value)) {
-          note('error', `«ProducerCountry» «${clip(value)}» no es un código ISO 3166-1 alfa-2 en mayúsculas (por ejemplo, «CO»).`);
+          note('error', t`«ProducerCountry» «${clip(value)}» no es un código ISO 3166-1 alfa-2 en mayúsculas (por ejemplo, «CO»).`);
         }
         json.push(`"${name}":${JSON.stringify(value)}`);
       }
@@ -386,15 +398,15 @@
     // Sin correcciones, una grafía errónea ya es error: no se añade además el de «ausente».
     const misspelt = (name) => !options.safe && variants.has(name);
     if (!out.has('ProducerCountry') && !misspelt('ProducerCountry')) {
-      note(options.requireCountry ? 'error' : 'aviso', 'Falta el país del productor («ProducerCountry»).');
+      note(options.requireCountry ? 'error' : 'aviso', t`Falta el país del productor («ProducerCountry»).`);
     }
 
     const type = parcel.geometry?.type;
     if (options.cattle && (type === 'Polygon' || type === 'MultiPolygon')) {
-      note('aviso', 'Opción «ganado» activa: comprueba si para ganado corresponde un polígono o puntos.');
+      note('aviso', t`Opción «ganado» activa: comprueba si para ganado corresponde un polígono o puntos.`);
     }
     if (!out.has('Area')) {
-      if (type === 'Point' && !misspelt('Area')) note('aviso', 'Punto sin «Area»: el sistema asumirá 4 ha.');
+      if (type === 'Point' && !misspelt('Area')) note('aviso', t`Punto sin «Area»: el sistema asumirá 4 ha.`);
     } else {
       const area = checkArea(out.get('Area'), type === 'Point', options, note);
       if (area !== null) json.push(`"Area":${area}`);
@@ -406,24 +418,24 @@
     let raw = value instanceof Num ? value.raw : null;
     if (typeof value === 'string' && options.safe && /^\s*\d+(\.\d+)?\s*$/.test(value)) {
       raw = value.trim();
-      note('cambio', '«Area» convertida de texto a número.');
+      note('cambio', t`«Area» convertida de texto a número.`);
     }
     const error = (message) => {
       note('error', message);
       return null;
     };
-    if (raw === null) return error('«Area» debe ser un número (hectáreas, con punto decimal), no un texto ni otro valor.');
+    if (raw === null) return error(t`«Area» debe ser un número (hectáreas, con punto decimal), no un texto ni otro valor.`);
     const match = raw.length <= 40 ? DECIMAL.exec(raw) : null;
-    if (!match) return error(`«Area» «${clip(raw)}» no es un número decimal admitido (sin notación exponencial, 40 caracteres como mucho).`);
+    if (!match) return error(t`«Area» «${clip(raw)}» no es un número decimal admitido (sin notación exponencial, 40 caracteres como mucho).`);
     const [, sign, integer, fraction = ''] = match;
     const int = integer.replace(/^0+(?=\d)/, '');
     const positive = sign !== '-' && /[1-9]/.test(int + fraction);
     if (isPoint) {
-      if (!positive || (int === '0' && fraction.padEnd(4, '0').startsWith('0000'))) return error('«Area» de un punto debe ser de al menos 0,0001 ha.');
+      if (!positive || (int === '0' && fraction.padEnd(4, '0').startsWith('0000'))) return error(t`«Area» de un punto debe ser de al menos 0,0001 ha.`);
       if (!options.cattle && (Number(int) > 4 || (int === '4' && /[1-9]/.test(fraction)))) {
-        return error('Un punto con «Area» mayor que 4 ha requiere polígono (salvo ganado).');
+        return error(t`Un punto con «Area» mayor que 4 ha requiere polígono (salvo ganado).`);
       }
-    } else if (!positive) return error('«Area» debe ser un número positivo.');
+    } else if (!positive) return error(t`«Area» debe ser un número positivo.`);
     return `${int}${fraction ? `.${fraction}` : ''}`;
   }
 
@@ -450,7 +462,7 @@
     for (const n of source.notes) note(n.level, n.message, n.line);
     let geometry = null;
     if (!source.geometry) {
-      if (!parcel.excluded) note('error', 'Falta la geometría.');
+      if (!parcel.excluded) note('error', t`Falta la geometría.`);
     } else {
       const before = budget.left;
       try {
@@ -459,15 +471,15 @@
         const { tally } = geometry;
         parcel.key = geometry.key;
         parcel.points = geometry.key.split(';').length - 1;
-        if (tally.truncated) note('cambio', `Coordenadas truncadas a 6 decimales, sin redondear: ${tally.truncated} (p. ej. ${tally.example}).`);
-        if (tally.altitude) note('cambio', `Altitud descartada en ${tally.altitude} posiciones.`);
-        if (tally.duplicates) note('cambio', `Vértices consecutivos repetidos eliminados: ${tally.duplicates}.`);
-        if (tally.closed) note('cambio', `Anillos cerrados repitiendo el primer vértice: ${tally.closed}.`);
-        if (tally.short) note('aviso', `Coordenadas con menos de 6 decimales: ${tally.short}. La definición legal pide al menos 6; el sistema rellena con ceros.`);
+        if (tally.truncated) note('cambio', t`Coordenadas truncadas a 6 decimales, sin redondear: ${tally.truncated} (p. ej. ${tally.example}).`);
+        if (tally.altitude) note('cambio', t`Altitud descartada en ${tally.altitude} posiciones.`);
+        if (tally.duplicates) note('cambio', t`Vértices consecutivos repetidos eliminados: ${tally.duplicates}.`);
+        if (tally.closed) note('cambio', t`Anillos cerrados repitiendo el primer vértice: ${tally.closed}.`);
+        if (tally.short) note('aviso', t`Coordenadas con menos de 6 decimales: ${tally.short}. La definición legal pide al menos 6; el sistema rellena con ceros.`);
         for (const message of geometry.warnings) note('aviso', message);
       } catch (error) {
         if (!(error instanceof Rejected)) throw error;
-        note('error', error.message, error.line ?? source.line);
+        note('error', error.text, error.line ?? source.line);
       }
     }
     const properties = checkProperties(source, options, note);
@@ -475,7 +487,7 @@
       parcel.producer = properties.producer;
       const feature = `{"type":"Feature","properties":${properties.json},"geometry":${geometry.json}}`;
       parcel.bytes = new TextEncoder().encode(feature).length;
-      if (parcel.bytes + HEAD.length + TAIL.length > LIMITS.partBytes) note('error', 'La parcela sola no cabe en una parte de 25 000 000 bytes.');
+      if (parcel.bytes + HEAD.length + TAIL.length > LIMITS.partBytes) note('error', t`La parcela sola no cabe en una parte de 25 000 000 bytes.`);
       if (!parcel.excluded) parcel.feature = feature;
     }
     return parcel;
@@ -488,22 +500,23 @@
     const files = inputs.map((input, index) => {
       const file = { name: input.name, type: 'No reconocido', error: null, parcels: [], notes: [] };
       try {
-        if (index >= LIMITS.files) bad(`Solo se revisan ${LIMITS.files} ficheros a la vez.`);
+        if (index >= LIMITS.files) bad(t`Solo se revisan ${LIMITS.files} ficheros a la vez.`);
         const size = input.bytes ? input.bytes.length : input.size;
-        if (size > LIMITS.fileBytes) bad('El fichero supera los 30 000 000 bytes.');
-        if (used.bytes + size > LIMITS.totalBytes) bad('Con este fichero el lote supera los 100 000 000 bytes: revísalo en otra tanda.');
-        if (input.readError || !input.bytes) bad(`No se ha podido leer el fichero${input.readError ? ` (${input.readError})` : ''}.`);
+        if (size > LIMITS.fileBytes) bad(t`El fichero supera los 30 000 000 bytes.`);
+        if (used.bytes + size > LIMITS.totalBytes) bad(t`Con este fichero el lote supera los 100 000 000 bytes: revísalo en otra tanda.`);
+        if (input.readError || !input.bytes) bad(t`No se ha podido leer el fichero${input.readError ? ` (${input.readError})` : ''}.`);
         used.bytes += size;
         const read = readFile(input.bytes);
         file.type = read.type;
-        const tooMany = () => bad(`El lote supera las ${LIMITS.parcels} parcelas o los ${LIMITS.vertices} vértices: revisa este fichero en otra tanda.`);
+        const tooMany = () => bad(t`El lote supera las ${LIMITS.parcels} parcelas o los ${LIMITS.vertices} vértices: revisa este fichero en otra tanda.`);
         const vertices = countPositions(read.parcels);
         if (used.parcels + read.parcels.length > LIMITS.parcels || used.vertices + vertices > LIMITS.vertices) tooMany();
         const budget = { left: LIMITS.work };
         const notes = [...read.notes];
         if (!read.parcels.length) {
-          file.error = 'El fichero no contiene ninguna parcela.';
-          notes.push({ level: 'error', message: file.error });
+          file.errorText = t`El fichero no contiene ninguna parcela.`;
+          file.error = String(file.errorText);
+          notes.push({ level: 'error', message: file.errorText });
         }
         const parcels = read.parcels.map((p, i) => checkParcel(p, i, options, budget, notes));
         // Los anillos cerrados añaden vértices: la salida tiene que poder volver a cargarse.
@@ -515,7 +528,7 @@
           if (!parcel.key) continue;
           const first = seen.get(parcel.key);
           if (first) {
-            notes.push({ level: 'aviso', parcel, line: parcel.line, message: `Geometría idéntica a la de la parcela ${first.position} de «${clip(first.file, 80)}».` });
+            notes.push({ level: 'aviso', parcel, line: parcel.line, message: t`Geometría idéntica a la de la parcela ${first.position} de «${clip(first.file, 80)}».` });
           } else seen.set(parcel.key, { position: parcel.position, file: file.name });
           parcel.key = '';
         }
@@ -523,14 +536,20 @@
         file.notes = notes;
       } catch (error) {
         const expected = error instanceof Rejected || error instanceof XmlError;
-        file.error = expected ? error.message : `Fallo inesperado al revisar el fichero (${error.message}).`;
-        file.notes = [{ level: 'error', message: file.error }];
+        file.errorText = expected ? error.text : t`Fallo inesperado al revisar el fichero (${error.message}).`;
+        file.error = String(file.errorText);
+        file.notes = [{ level: 'error', message: file.errorText }];
       }
       file.read = file.parcels.length;
       file.excluded = file.parcels.filter((p) => p.excluded).length;
       file.exportable = file.read - file.excluded;
       file.counts = { error: 0, aviso: 0, cambio: 0 };
-      for (const n of file.notes) file.counts[n.level]++;
+      for (const n of file.notes) {
+        file.counts[n.level]++;
+        // La interfaz y los CSV usan «message» (español); el mensaje al proveedor traduce «text».
+        n.text = n.message;
+        n.message = translate(n.text);
+      }
       return file;
     });
     const sum = (get) => files.reduce((total, f) => total + get(f), 0);
