@@ -1,0 +1,75 @@
+# Parcela Clara — especificación y criterios de aceptación
+
+Revisión **en el navegador** de lotes de ficheros de geolocalización de parcelas (GeoJSON,
+KML y CSV) antes de presentar una declaración de diligencia debida del Reglamento (UE)
+2023/1115 (EUDR). Genera un informe por fichero (por proveedor) y GeoJSON de salida.
+
+Solo comprueba **formato y geometría**. No dice que algo «cumpla el EUDR», no analiza
+deforestación ni legalidad y no envía nada a TRACES.
+
+## Fuentes (consultadas el 29/11/2026 mediante lectura automatizada)
+
+- [G] Descripción del fichero GeoJSON del sistema de información:
+  <https://eudr.webcloud.ec.europa.eu/tracesnt/help/eudr-documentation/operator/geojson-description.html>
+- [V] Reglas de validación:
+  <https://eudr.webcloud.ec.europa.eu/tracesnt/help/eudr-documentation/operator/validation-rules.html>
+- [L] Texto consolidado, art. 2(28) (definición de geolocalización):
+  <https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02023R1115-20241226>
+
+## Criterios de aceptación (definidos antes de programar)
+
+### Entrada
+
+| # | Criterio |
+|---|----------|
+| CA1 | Acepta varios ficheros a la vez (selector o arrastrar). Tipo detectado por el contenido: GeoJSON, KML o CSV. Un fichero ilegible no impide revisar los demás y aparece en el informe con su motivo. |
+| CA2 | GeoJSON: `FeatureCollection`, `Feature` o geometría suelta (se envuelve y se anota). UTF-8 con o sin BOM. Los decimales se leen del **texto original** (sin pasar antes por coma flotante). Rechaza JSON no válido, claves repetidas en un objeto, anidamiento excesivo y un miembro `crs` que no sea WGS 84. |
+| CA3 | KML: `Placemark` con `Point`, `Polygon` (anillo exterior) o `MultiGeometry` homogénea (→ `Multi*`). `<name>` → `ProductionPlace` salvo que `ExtendedData` (`Data` o `SimpleData`) lo dé; `ExtendedData` aporta además las otras tres propiedades. `innerBoundaryIs`, `LineString`, otras geometrías y mezclas son error. Un `Placemark` sin geometría o un `NetworkLink` se avisan: nada se descarta en silencio. Rechaza `DOCTYPE`. KMZ da un mensaje claro. |
+| CA4 | CSV: separador `;`, `,` o tabulador; UTF-8, UTF-16 con BOM o Windows-1252; comillas. Cabeceras obligatorias `id`, `lat`, `lon` (alias `latitud`, `longitud`); opcionales `ProducerName`, `ProducerCountry`, `ProductionPlace`, `Area` (sin distinguir mayúsculas). Una fila = punto; varias filas consecutivas con el mismo `id` = vértices de un polígono en orden, que se cierra si hace falta (anotado). Mismo `id` en filas no consecutivas o propiedades distintas dentro de un `id` = error. Admite coma decimal en `lat`, `lon` y `Area`. Columnas no reconocidas se avisan. |
+
+### Reglas (error = la parcela no se exporta; aviso = se exporta)
+
+| # | Criterio | Origen |
+|---|----------|--------|
+| CA5 | Orden longitud, latitud; WGS 84. Error si \|lon\| > 180, \|lat\| > 90, no es un número finito o usa notación exponencial. No se reproyecta. | [G] |
+| CA6 | Más de 6 decimales: se **truncan** (sin redondear) y se anota. Menos de 6: aviso (la definición legal pide al menos 6 y el sistema rellena con ceros). La altitud se descarta y se anota. | [V], [L]; truncar frente a redondear: decisión propia, [G] usa «rounding» en otro apartado |
+| CA7 | Geometrías admitidas: `Point`, `MultiPoint` (2 o más posiciones; con menos, error), `Polygon`, `MultiPolygon` (con uno solo, aviso). `LineString`, `MultiLineString`, `GeometryCollection` y geometría ausente: error. | [G]; mínimos: decisión propia |
+| CA8 | Anillo: 4 posiciones o más, primera = última (tras truncar). Anillo abierto: error, salvo que el usuario active «correcciones seguras» (se cierra y se anota). | [G]; autocierre: decisión propia |
+| CA9 | Más de un anillo (huecos): error, con la indicación de partir la parcela. Nunca se borra un hueco. | [G] |
+| CA10 | Cruces, contactos o solapes entre lados no contiguos, vértices repetidos no consecutivos, picos que vuelven sobre sí mismos y área nula: error. La orientación se decide con aritmética **exacta** (coordenadas en millonésimas de grado). Un polígono cóncavo simple es válido. El sentido de giro es indiferente. Un lado que abarque más de 180° de longitud (antimeridiano): error. Si no se puede completar la comprobación dentro del límite de cálculo, error (nunca «válido» sin comprobar). | [G]; antimeridiano y límite: decisión propia |
+| CA11 | Vértices consecutivos iguales tras truncar: se eliminan, se anota y se revalida el anillo. | [G] (error 7); eliminar: decisión propia |
+| CA12 | Propiedades de salida: solo `ProducerName`, `ProducerCountry`, `ProductionPlace`, `Area`. Otra grafía (`productionplace`): error con sugerencia, o renombrado anotado con «correcciones seguras». Otras propiedades: aviso («el sistema las ignora») y no se exportan. Las tres de texto deben ser texto. | [G] |
+| CA13 | `ProducerCountry` presente: código ISO 3166-1 alpha-2 de una lista incrustada, en mayúsculas. Ausente: error si «exigir país del productor» está activo (por defecto), aviso si no. | [G], [V]; lista concreta: decisión propia |
+| CA14 | `Area` en un `Point` (hectáreas): ausente = aviso «el sistema asumirá 4 ha»; texto en vez de número = error (se convierte con «correcciones seguras»); menor que 0,0001 = error; mayor que 4 sin la opción «ganado» = error «requiere polígono»; 4 exacto vale. En otras geometrías se conserva si es un número positivo, sin límite de 4 ha. Con «ganado» activo, un polígono produce aviso. | [V]; polígonos y ganado: decisión propia sobre [L] |
+| CA15 | El GeoJSON de salida contiene solo parcelas sin errores. Geometrías idénticas repetidas dentro del lote: aviso. | decisión propia |
+
+### Salida
+
+| # | Criterio |
+|---|----------|
+| CA16 | Por fichero: parcelas leídas, exportables y excluidas (las tres cuadran), errores y avisos con fichero, parcela (posición e identificador si lo hay) y fila cuando exista, y un mensaje en español para devolver al proveedor, que se puede copiar o descargar. |
+| CA17 | Descarga GeoJSON (`FeatureCollection` compacta) en partes de como máximo 25 000 000 bytes UTF-8 y 1 000 productores distintos (par nombre + país) cada una, sin partir ni perder parcelas y en el mismo orden. Una sola parcela que no quepa es error. Avisa de que cada parte puede requerir su propia declaración y de que hay un máximo de 10 000 productores por declaración. [G], [V] |
+| CA18 | Registro de cambios (qué se ha modificado en cada parcela) e informe de incidencias descargables en CSV protegido contra inyección de fórmulas. La pantalla dice cuántas parcelas quedan fuera del GeoJSON antes de descargarlo. |
+| CA19 | La salida, vuelta a cargar, no produce errores ni cambios (idempotencia). |
+
+### Calidad
+
+| # | Criterio |
+|---|----------|
+| CA20 | Ningún dato sale del equipo: CSP `default-src 'none'` con `connect-src 'none'`, comprobado en el recorrido de navegador; sin almacenamiento persistente. Funciona abriendo `index.html` desde disco. |
+| CA21 | El contenido de los ficheros nunca se interpreta como HTML. Límites explícitos y documentados de tamaño por fichero y total, parcelas y vértices; coste acotado ante ficheros hostiles. |
+| CA22 | Accesible: teclado, etiquetas, cabeceras de tabla, estado y errores anunciados, contraste AA, `lang="es"`, sin desbordamiento horizontal de página a 375 px. Listas largas paginadas o recortadas diciendo cuánto falta. Cambiar una opción recalcula; borrar elimina los datos de la página. |
+| CA23 | 10 000 puntos, y por separado un polígono simple de 10 000 vértices, se revisan en menos de 2 s. |
+| CA24 | Incluye un ejemplo con datos inventados cargable desde la interfaz. |
+
+## Fuera de alcance
+
+KMZ, Shapefile, reproyección desde UTM, solapes entre parcelas distintas, mapas,
+comprobación de que las coordenadas caen en el país declarado, análisis de
+deforestación, envío a TRACES o a su API, cuentas de usuario.
+
+## Pendiente de verificar antes de vender
+
+Una carga real en el entorno de aceptación de TRACES; el texto consolidado vigente
+(la definición citada es la del consolidado de 26/12/2024); y las diferencias entre las
+versiones de la documentación de validación de producción y aceptación.
